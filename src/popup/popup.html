@@ -24,6 +24,7 @@
   <nav class="seg-tabs" role="tablist">
     <button type="button" class="tab active" data-tab="usage" id="tab-usage">Usage</button>
     <button type="button" class="tab" data-tab="search" id="tab-search">Search</button>
+    <button type="button" class="tab" data-tab="prompts" id="tab-prompts">Prompts</button>
     <button type="button" class="tab" data-tab="settings" id="tab-settings">Settings</button>
   </nav>
 
@@ -42,6 +43,22 @@
       </div>
       <div id="filter-chips" class="filter-row"></div>
       <div id="search-results" class="results"></div>
+    </section>
+
+    <!-- PROMPTS TAB -->
+    <section id="panel-prompts" class="panel">
+      <p class="snippet-hint" id="snippet-hint"></p>
+      <form id="snippet-form" class="group-card pad snippet-form">
+        <div class="grid-2" style="margin-bottom:0">
+          <input type="text" id="sn-trigger" class="input small" maxlength="24" />
+          <input type="text" id="sn-title" class="input small" maxlength="60" />
+        </div>
+        <textarea id="sn-body" class="input small snippet-ta" rows="3"></textarea>
+        <button type="submit" class="btn-primary" id="btn-sn-add"></button>
+        <div id="sn-status" class="status-msg"></div>
+      </form>
+      <div class="section-heading" id="lbl-snippets-header"></div>
+      <div id="snippet-list" class="snippet-list"></div>
     </section>
 
     <!-- SETTINGS TAB -->
@@ -65,6 +82,24 @@
               <span class="setting-hint" id="lbl-show-hud-hint"></span>
             </span>
             <input type="checkbox" id="opt-show-hud" class="switch-input" />
+            <span class="switch-track"></span>
+          </label>
+          <div class="row-sep"></div>
+          <label class="switch-row">
+            <span class="switch-text">
+              <span class="setting-title" id="lbl-show-outline"></span>
+              <span class="setting-hint" id="lbl-show-outline-hint"></span>
+            </span>
+            <input type="checkbox" id="opt-show-outline" class="switch-input" />
+            <span class="switch-track"></span>
+          </label>
+          <div class="row-sep"></div>
+          <label class="switch-row">
+            <span class="switch-text">
+              <span class="setting-title" id="lbl-enable-snippets"></span>
+              <span class="setting-hint" id="lbl-enable-snippets-hint"></span>
+            </span>
+            <input type="checkbox" id="opt-enable-snippets" class="switch-input" />
             <span class="switch-track"></span>
           </label>
           <div class="row-sep"></div>

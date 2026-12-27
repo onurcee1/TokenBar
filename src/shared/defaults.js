@@ -43,6 +43,8 @@
     language: "en",
     theme: "system", // "system" | "light" | "dark"
     showHud: true,
+    showOutline: true,
+    enableSnippets: true,
     enableLiveQuota: true,
     hudPosition: "top-right",
     autoArchive: true,
@@ -75,18 +77,47 @@
     full: 16000
   });
 
+  const DEFAULT_SNIPPETS = Object.freeze([
+    {
+      id: "builtin-summarize",
+      trigger: "ozet",
+      title: "Kısa Özet (TR)",
+      content: "Yukarıdaki metni/konuyu en fazla 5 net madde hâlinde, gereksiz giriş olmadan Türkçe özetle."
+    },
+    {
+      id: "builtin-code",
+      trigger: "kod",
+      title: "Üretim Kalitesi Kod",
+      content: "Temiz, test edilebilir, yorum satırları kısa ve doğrudan çalıştırılabilir kod yaz. Değişmesi gereken dosya adlarını her kod bloğunun ilk satırında belirt."
+    },
+    {
+      id: "builtin-translate",
+      trigger: "cevir",
+      title: "Doğal Çeviri (EN↔TR)",
+      content: "Aşağıdaki metni anlamı ve tonu bozmadan, akıcı ve doğal bir dille Türkçe ↔ İngilizce çevir."
+    },
+    {
+      id: "builtin-tldr",
+      trigger: "tldr",
+      title: "TL;DR (EN)",
+      content: "Summarize the key points above in 5 crisp bullet points with zero fluff."
+    }
+  ]);
+
   const STORAGE_KEYS = Object.freeze({
     settings: "tb_settings_v1",
     usageEvents: "tb_usage_events_v1",
     archive: "tb_archive_v1",
     pendingHandoff: "tb_pending_handoff_v1",
-    liveQuota: "tb_live_quota_v1"
+    liveQuota: "tb_live_quota_v1",
+    snippets: "tb_snippets_v1"
   });
 
   const api = {
     PLATFORMS,
     PLATFORM_ORDER,
     DEFAULT_SETTINGS,
+    DEFAULT_SNIPPETS,
     HANDOFF_BUDGETS,
     STORAGE_KEYS
   };

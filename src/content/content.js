@@ -6,6 +6,7 @@
   const I18n = globalThis.TokenBarI18n;
   const Adapters = globalThis.TokenBarAdapters;
   const LiveQuota = globalThis.TokenBarLiveQuota;
+  const Zip = globalThis.TokenBarZip;
 
   if (!Defaults || !Core || !I18n || !Adapters) return;
 
@@ -28,13 +29,15 @@
     sun: ["M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
     moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
     monitor: ["M2 5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5Z", "M8 21h8", "M12 17v4"],
-    sparkles: ["M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"]
+    sparkles: ["M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"],
+    archive: ["M21 8v13H3V8", "M1 3h22v5H1z", "M10 12h4"]
   };
 
   let state = {
     settings: Core.mergeSettings(Defaults.DEFAULT_SETTINGS, {}),
     usageEvents: [],
     archive: [],
+    snippets: Defaults.DEFAULT_SNIPPETS.slice(),
     liveQuota: null,
     liveQuotaDiag: "",
     liveQuotaInFlight: false,
@@ -42,6 +45,9 @@
     contextTokens: 0,
     draftTokens: 0,
     paletteOpen: false,
+    outlineOpen: false,
+    snippetQuery: null,
+    snippetActiveIdx: 0,
     lastPaletteToggleTs: 0,
     lastUrl: window.location.href,
     lastLoggedSendTs: 0,
@@ -54,6 +60,8 @@
   let hostEl = null;
   let shadow = null;
   let pillEl = null;
+  let outlineEl = null;
+  let snippetPopEl = null;
   let backdropEl = null;
   let paletteQuotaStripEl = null;
   let handoffBannerEl = null;
@@ -126,12 +134,16 @@
       STORAGE_KEYS.usageEvents,
       STORAGE_KEYS.archive,
       STORAGE_KEYS.pendingHandoff,
-      STORAGE_KEYS.liveQuota
+      STORAGE_KEYS.liveQuota,
+      STORAGE_KEYS.snippets
     ]);
     state.settings = Core.mergeSettings(Defaults.DEFAULT_SETTINGS, data[STORAGE_KEYS.settings]);
     state.handoffBudget = state.settings.handoffBudget || "balanced";
     state.usageEvents = Core.pruneUsageEvents(data[STORAGE_KEYS.usageEvents] || [], Date.now());
     state.archive = Array.isArray(data[STORAGE_KEYS.archive]) ? data[STORAGE_KEYS.archive] : [];
+    state.snippets = Array.isArray(data[STORAGE_KEYS.snippets])
+      ? data[STORAGE_KEYS.snippets].map(Core.sanitizeSnippet).filter(Boolean)
+      : Defaults.DEFAULT_SNIPPETS.slice();
     const liveMap = data[STORAGE_KEYS.liveQuota];
     state.liveQuota = liveMap && typeof liveMap === "object" ? (liveMap[platform] || null) : null;
     applyTheme();
@@ -469,6 +481,121 @@
     };
   }
 
+  function renderOutline() {
+    if (!shadow) return;
+    const items = Core.buildOutlineItems(state.turns);
+    if (!state.settings.showOutline || items.length < 2) {
+      if (outlineEl) {
+        outlineEl.remove();
+        outlineEl = null;
+      }
+      return;
+    }
+
+    if (!outlineEl) {
+      outlineEl = el("div", "tb-outline-dock");
+      shadow.appendChild(outlineEl);
+    }
+    outlineEl.className = `tb-outline-dock${state.outlineOpen ? " open" : ""}`;
+    outlineEl.textContent = "";
+
+    const panel = el("div", "tb-outline-panel");
+    const head = el("div", "tb-outline-head");
+    head.appendChild(el("span", "", tr("outlineTitle")));
+    head.appendChild(el("span", "", `${items.length}`));
+    panel.appendChild(head);
+
+    const list = el("div", "tb-outline-list");
+    for (const item of items) {
+      const btn = el("button", "tb-outline-item");
+      btn.type = "button";
+      btn.title = item.full;
+      btn.appendChild(el("span", "tb-outline-num", String(item.num)));
+      btn.appendChild(el("span", "", item.label));
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.outlineOpen = false;
+        outlineEl.classList.remove("open");
+        const turn = state.turns[item.index];
+        if (turn && turn.element) Adapters.highlightAndScrollTo(turn.element);
+      });
+      list.appendChild(btn);
+    }
+    panel.appendChild(list);
+    outlineEl.appendChild(panel);
+
+    const ticks = el("div", "tb-outline-ticks");
+    ticks.title = `${tr("outlineTitle")} (${items.length})`;
+    ticks.addEventListener("click", () => {
+      state.outlineOpen = !state.outlineOpen;
+      outlineEl.classList.toggle("open", state.outlineOpen);
+    });
+    const maxTicks = Math.min(items.length, 24);
+    for (let i = 0; i < maxTicks; i++) {
+      const tick = el("span", `tb-outline-tick${i === maxTicks - 1 ? " active" : ""}`);
+      ticks.appendChild(tick);
+    }
+    outlineEl.appendChild(ticks);
+  }
+
+  function closeSnippetPop() {
+    state.snippetQuery = null;
+    if (snippetPopEl) {
+      snippetPopEl.remove();
+      snippetPopEl = null;
+    }
+  }
+
+  function applySnippetSelection(snippet) {
+    if (!snippet) return;
+    const rawText = Adapters.readComposerText(platform);
+    const active = Core.findActiveSnippetQuery(rawText, state.snippets);
+    const nextText = active
+      ? `${rawText.slice(0, active.tokenStart)}${snippet.content}`
+      : snippet.content;
+    Adapters.insertIntoComposer(platform, nextText);
+    state.draftTokens = Core.estimateTokens(nextText);
+    closeSnippetPop();
+    renderPill();
+  }
+
+  function renderSnippetPopover() {
+    if (!shadow) return;
+    if (!state.settings.enableSnippets || state.paletteOpen) {
+      closeSnippetPop();
+      return;
+    }
+    const text = Adapters.readComposerText(platform);
+    const active = Core.findActiveSnippetQuery(text, state.snippets);
+    if (!active || active.matches.length === 0) {
+      closeSnippetPop();
+      return;
+    }
+    state.snippetQuery = active;
+    if (state.snippetActiveIdx >= active.matches.length) state.snippetActiveIdx = 0;
+
+    if (!snippetPopEl) {
+      snippetPopEl = el("div", "tb-snippet-pop");
+      shadow.appendChild(snippetPopEl);
+    }
+    snippetPopEl.textContent = "";
+    active.matches.forEach((sn, idx) => {
+      const row = el("button", `tb-snippet-row${idx === state.snippetActiveIdx ? " active" : ""}`);
+      row.type = "button";
+      row.appendChild(el("span", "tb-snippet-trig", `/${sn.trigger}`));
+      const body = el("div", "tb-snippet-body");
+      body.appendChild(el("div", "tb-snippet-title", sn.title));
+      body.appendChild(el("div", "tb-snippet-preview", sn.content));
+      row.appendChild(body);
+      row.addEventListener("mousedown", (e) => {
+        // Prevent composer blur before replacement fires
+        e.preventDefault();
+        applySnippetSelection(sn);
+      });
+      snippetPopEl.appendChild(row);
+    });
+  }
+
   function refreshThread(forceArchive = false) {
     if (window.location.href !== state.lastUrl) {
       state.lastUrl = window.location.href;
@@ -479,6 +606,7 @@
     state.contextTokens = Core.estimateTokens(totalText);
     state.draftTokens = Core.estimateTokens(Adapters.readComposerText(platform));
     renderPill();
+    renderOutline();
 
     if (state.settings.autoArchive && state.turns.length > 0) {
       const signature = `${window.location.href}|${state.turns.length}|${totalText.length}`;
@@ -527,6 +655,36 @@
 
     if (liveRefreshTimer) clearTimeout(liveRefreshTimer);
     liveRefreshTimer = setTimeout(() => refreshLiveQuota(true), 4000);
+  }
+
+  async function exportCodeZip() {
+    refreshThread();
+    if (!Zip) {
+      showToast(tr("toastNoCodeBlocks"));
+      return;
+    }
+    const blocks = Core.extractCodeBlocksFromTurns(state.turns);
+    if (blocks.length === 0) {
+      showToast(tr("toastNoCodeBlocks"));
+      return;
+    }
+    const meta = currentMeta();
+    const files = [
+      { name: "README.md", content: Core.buildCodeZipManifest(blocks, meta) },
+      ...blocks.map((b) => ({ name: b.name, content: b.content }))
+    ];
+    const zipBytes = Zip.buildZip(files);
+    const filename = `${Core.slugify(meta.title)}-code-${platform}.zip`;
+    const blob = new Blob([zipBytes], { type: "application/zip" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(tr("toastDownloadedZip", { count: blocks.length }));
   }
 
   async function exportMarkdownFile() {
@@ -655,12 +813,14 @@
     const q = String(query || "").trim();
 
     if (!q) {
-      // Top 3 crisp action tiles
+      const codeCount = Core.extractCodeBlocksFromTurns(state.turns).length;
+      // Top 4 crisp action tiles
       const tiles = el("div", "tb-tiles");
       const tileDefs = [
-        { icon: "download", label: tr("exportShort"), fn: () => { closePalette(); exportMarkdownFile(); } },
-        { icon: "copy", label: tr("copyShort"), fn: () => { closePalette(); copyMarkdown(); } },
-        { icon: "sparkles", label: tr("copyHandoffShort"), fn: () => doHandoff(null) }
+        { icon: "download", label: tr("exportShort"), sub: ".md", fn: () => { closePalette(); exportMarkdownFile(); } },
+        { icon: "copy", label: tr("copyShort"), sub: "Ctrl+C", fn: () => { closePalette(); copyMarkdown(); } },
+        { icon: "archive", label: tr("exportCodeZipShort"), sub: `${codeCount} files`, fn: () => { closePalette(); exportCodeZip(); } },
+        { icon: "sparkles", label: tr("copyHandoffShort"), sub: "Prompt", fn: () => doHandoff(null) }
       ];
       for (const td of tileDefs) {
         const tile = el("button", "tb-tile");
@@ -669,6 +829,7 @@
         icoWrap.appendChild(svgIcon(td.icon));
         tile.appendChild(icoWrap);
         tile.appendChild(el("span", "", td.label));
+        tile.appendChild(el("span", "tb-tile-sub", td.sub));
         tile.addEventListener("click", td.fn);
         registerNavItem(tile, td.fn);
         tiles.appendChild(tile);
@@ -779,6 +940,40 @@
       return;
     }
 
+    if (q.startsWith("/")) {
+      const sQuery = q.slice(1).toLowerCase();
+      const sHits = state.snippets.filter(
+        (s) => !sQuery || s.trigger.startsWith(sQuery) || s.title.toLowerCase().includes(sQuery)
+      );
+      container.appendChild(el("div", "tb-section-label", `${tr("snippetsHeader")} · ${sHits.length}`));
+      if (sHits.length === 0) {
+        container.appendChild(el("div", "tb-empty", tr("snippetEmpty")));
+      } else {
+        for (const sn of sHits) {
+          const btn = el("button", "tb-item");
+          btn.type = "button";
+          const left = el("div", "tb-item-left");
+          left.appendChild(el("span", "tb-snippet-trig", `/${sn.trigger}`));
+          const body = el("div", "tb-snippet-body");
+          body.appendChild(el("div", "tb-snippet-title", sn.title));
+          body.appendChild(el("div", "tb-snippet-preview", sn.content));
+          left.appendChild(body);
+          btn.appendChild(left);
+          const run = () => {
+            closePalette();
+            Adapters.insertIntoComposer(platform, sn.content);
+            state.draftTokens = Core.estimateTokens(sn.content);
+            renderPill();
+          };
+          btn.addEventListener("click", run);
+          registerNavItem(btn, run);
+          container.appendChild(btn);
+        }
+      }
+      updateSelectionHighlight();
+      return;
+    }
+
     // Current chat search
     const currentMatches = Core.searchMessages(state.turns, q, 20);
     container.appendChild(el("div", "tb-section-label", `${tr("sectionCurrentChat")} · ${currentMatches.length}`));
@@ -854,6 +1049,7 @@
       closePalette();
       return;
     }
+    closeSnippetPop();
     refreshThread();
     state.paletteOpen = true;
 
@@ -953,6 +1149,32 @@
           closePalette();
           return;
         }
+        // Handle inline /snippet popover navigation when open
+        if (state.snippetQuery && state.snippetQuery.matches.length > 0 && !state.paletteOpen) {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            closeSnippetPop();
+            return;
+          }
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            state.snippetActiveIdx = (state.snippetActiveIdx + 1) % state.snippetQuery.matches.length;
+            renderSnippetPopover();
+            return;
+          }
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            state.snippetActiveIdx = (state.snippetActiveIdx - 1 + state.snippetQuery.matches.length) % state.snippetQuery.matches.length;
+            renderSnippetPopover();
+            return;
+          }
+          if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+            e.preventDefault();
+            e.stopPropagation();
+            applySnippetSelection(state.snippetQuery.matches[state.snippetActiveIdx]);
+            return;
+          }
+        }
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
           const composer = Adapters.getComposerElement(platform);
           if (composer && (e.target === composer || composer.contains(e.target))) {
@@ -986,7 +1208,8 @@
         scanTimer = setTimeout(() => {
           state.draftTokens = Core.estimateTokens(Adapters.readComposerText(platform));
           renderPill();
-        }, 250);
+          renderSnippetPopover();
+        }, 120);
       },
       true
     );
@@ -1009,6 +1232,13 @@
         state.handoffBudget = state.settings.handoffBudget || state.handoffBudget;
         applyTheme();
         renderPill();
+        renderOutline();
+        if (!state.settings.enableSnippets) closeSnippetPop();
+      }
+      if (changes[STORAGE_KEYS.snippets]) {
+        state.snippets = Array.isArray(changes[STORAGE_KEYS.snippets].newValue)
+          ? changes[STORAGE_KEYS.snippets].newValue.map(Core.sanitizeSnippet).filter(Boolean)
+          : Defaults.DEFAULT_SNIPPETS.slice();
       }
       if (changes[STORAGE_KEYS.usageEvents]) {
         state.usageEvents = Core.pruneUsageEvents(changes[STORAGE_KEYS.usageEvents].newValue || [], Date.now());

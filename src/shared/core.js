@@ -905,9 +905,212 @@
       };
     }
     out.theme = ["system", "light", "dark"].includes(out.theme) ? out.theme : "system";
+    out.showOutline = out.showOutline !== false;
+    out.enableSnippets = out.enableSnippets !== false;
     out.warnAtPct = Math.min(99, Math.max(10, Number(out.warnAtPct) || defaults.warnAtPct));
     out.criticalAtPct = Math.min(100, Math.max(out.warnAtPct, Number(out.criticalAtPct) || defaults.criticalAtPct));
     return out;
+  }
+
+  const LANG_EXT_MAP = {
+    js: "js", javascript: "js", mjs: "mjs", cjs: "cjs", jsx: "jsx",
+    ts: "ts", typescript: "ts", tsx: "tsx",
+    py: "py", python: "py",
+    html: "html", htm: "html", xml: "xml", svg: "svg",
+    css: "css", scss: "scss", sass: "sass", less: "less",
+    json: "json", jsonc: "jsonc",
+    yaml: "yml", yml: "yml", toml: "toml", ini: "ini",
+    sh: "sh", bash: "sh", zsh: "sh", shell: "sh",
+    ps1: "ps1", powershell: "ps1", bat: "bat", cmd: "cmd",
+    sql: "sql", go: "go", rs: "rs", rust: "rs",
+    java: "java", kt: "kt", kotlin: "kt", swift: "swift",
+    c: "c", cpp: "cpp", cc: "cpp", h: "h", hpp: "hpp",
+    cs: "cs", csharp: "cs", php: "php", rb: "rb", ruby: "rb",
+    md: "md", markdown: "md", txt: "txt", csv: "csv",
+    dockerfile: "Dockerfile", docker: "Dockerfile",
+    graphql: "graphql", prisma: "prisma", env: "env"
+  };
+
+  function safeExtractFilename(candidate) {
+    if (!candidate || typeof candidate !== "string") return null;
+    const cleaned = candidate
+      .trim()
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .replace(/\\/g, "/")
+      .replace(/^[a-zA-Z]:/, "")
+      .replace(/^\/+/, "");
+    // Must look like a real filename with extension or Dockerfile/Makefile
+    if (/^(?:Dockerfile|Makefile|README)$/i.test(cleaned)) return cleaned;
+    if (!/^[a-zA-Z0-9._\-\/]+\.[a-zA-Z0-9]{1,10}$/.test(cleaned)) return null;
+    const parts = cleaned.split("/").filter((p) => p && p !== "." && p !== "..");
+    if (parts.length === 0 || parts.length > 6) return null;
+    return parts.join("/");
+  }
+
+  function inferFilenameFromCodeContext(lang, code, precedingLine) {
+    const firstLine = String(code || "").split("\n")[0] || "";
+    const commentMatch = firstLine.match(
+      /^\s*(?:\/\/|#|\/\*|<!--|--)\s*(?:file(?:name|path)?\s*[:=]\s*)?([a-zA-Z0-9._\-\/\\]+\.[a-zA-Z0-9]{1,10}|Dockerfile|Makefile)\s*(?:\*\/|-->)?\s*$/i
+    );
+    if (commentMatch) {
+      const name = safeExtractFilename(commentMatch[1]);
+      if (name) return name;
+    }
+
+    if (precedingLine) {
+      const hintMatches = [
+        precedingLine.match(/`([a-zA-Z0-9._\-\/\\]+\.[a-zA-Z0-9]{1,10}|Dockerfile|Makefile)`/),
+        precedingLine.match(/\*\*([a-zA-Z0-9._\-\/\\]+\.[a-zA-Z0-9]{1,10}|Dockerfile|Makefile)\*\*/),
+        precedingLine.match(/(?:^|\s)([a-zA-Z0-9_\-\/]+\.[a-zA-Z0-9]{1,8})\s*[:\-–]?\s*$/)
+      ];
+      for (const hm of hintMatches) {
+        if (hm) {
+          const name = safeExtractFilename(hm[1]);
+          if (name) return name;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Extract all fenced code blocks from conversation turns with smart filename inference
+   * and collision-safe names suitable for packaging into a ZIP archive.
+   */
+  function extractCodeBlocksFromTurns(turns) {
+    const safeTurns = Array.isArray(turns) ? turns : [];
+    const rawBlocks = [];
+    const regex = /```([a-zA-Z0-9_+#-]*)[ \t]*\n([\s\S]*?)```/g;
+
+    for (const turn of safeTurns) {
+      if (!turn || !turn.content) continue;
+      const text = String(turn.content);
+      let match;
+      while ((match = regex.exec(text)) !== null) {
+        const lang = (match[1] || "").toLowerCase();
+        const code = (match[2] || "").replace(/\r\n/g, "\n");
+        if (!code.trim()) continue;
+        const before = text.slice(Math.max(0, match.index - 220), match.index).trimEnd();
+        const precedingLines = before.split("\n").filter((l) => l.trim().length > 0);
+        const precedingLine = precedingLines[precedingLines.length - 1] || "";
+        rawBlocks.push({ lang, code, precedingLine, role: turn.role });
+      }
+    }
+
+    const usedNames = new Set();
+    return rawBlocks.map((b, idx) => {
+      let name = inferFilenameFromCodeContext(b.lang, b.code, b.precedingLine);
+      if (!name) {
+        const mapped = LANG_EXT_MAP[b.lang];
+        if (mapped === "Dockerfile") {
+          name = "Dockerfile";
+        } else {
+          const ext = mapped || "txt";
+          name = `snippet-${String(idx + 1).padStart(2, "0")}.${ext}`;
+        }
+      }
+
+      let finalName = name;
+      let suffix = 2;
+      while (usedNames.has(finalName.toLowerCase())) {
+        const dot = name.lastIndexOf(".");
+        finalName = dot > 0 ? `${name.slice(0, dot)}-${suffix}${name.slice(dot)}` : `${name}-${suffix}`;
+        suffix++;
+      }
+      usedNames.add(finalName.toLowerCase());
+
+      return {
+        name: finalName,
+        lang: b.lang || "text",
+        content: b.code.endsWith("\n") ? b.code : `${b.code}\n`
+      };
+    });
+  }
+
+  function buildCodeZipManifest(blocks, meta = {}) {
+    const title = meta.title || "AI Conversation";
+    const lines = [
+      `# ${title} — Extracted Code`,
+      "",
+      `- Source: ${meta.platform || "AI"}`,
+      meta.url ? `- URL: ${meta.url}` : null,
+      `- Files: ${blocks.length}`,
+      `- Exported by: TokenBar (100% local)`,
+      "",
+      "## Files",
+      ...blocks.map((b) => `- \`${b.name}\` (${b.lang})`)
+    ].filter((l) => l !== null);
+    return lines.join("\n") + "\n";
+  }
+
+  /**
+   * Build compact outline jump items from user prompts in the active conversation.
+   */
+  function buildOutlineItems(turns, maxLabelLen = 68) {
+    if (!Array.isArray(turns)) return [];
+    const items = [];
+    let num = 0;
+    for (let i = 0; i < turns.length; i++) {
+      const t = turns[i];
+      if (!t || t.role !== "user" || !t.content) continue;
+      num++;
+      const clean = String(t.content).replace(/\s+/g, " ").trim();
+      const label = clean.length > maxLabelLen ? `${clean.slice(0, maxLabelLen - 1).trimEnd()}…` : clean;
+      items.push({ index: i, num, label, full: clean });
+    }
+    return items;
+  }
+
+  function normalizeSnippetTrigger(raw) {
+    const trMap = {
+      ç: "c", Ç: "c",
+      ğ: "g", Ğ: "g",
+      ı: "i", İ: "i",
+      ö: "o", Ö: "o",
+      ş: "s", Ş: "s",
+      ü: "u", Ü: "u"
+    };
+    return String(raw || "")
+      .trim()
+      .replace(/^\/+/, "")
+      .replace(/[çÇğĞıİöÖşŞüÜ]/g, (ch) => trMap[ch] || ch)
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "")
+      .slice(0, 24);
+  }
+
+  function sanitizeSnippet(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const trigger = normalizeSnippetTrigger(raw.trigger);
+    const content = String(raw.content || "").trim();
+    if (!trigger || !content) return null;
+    const title = String(raw.title || `/${trigger}`).trim().slice(0, 60) || `/${trigger}`;
+    const id = String(raw.id || `sn_${trigger}_${Date.now()}`).slice(0, 64);
+    return { id, trigger, title, content };
+  }
+
+  /**
+   * Match an active `/query` token at the end of the user's composer text.
+   * Returns matching snippets or null when no slash trigger is active.
+   */
+  function findActiveSnippetQuery(text, snippets) {
+    if (typeof text !== "string" || !Array.isArray(snippets) || snippets.length === 0) return null;
+    const m = text.match(/(?:^|\s)\/([a-zA-Z0-9_-]{0,24})$/);
+    if (!m) return null;
+    const query = m[1].toLowerCase();
+    const matches = snippets.filter((s) => {
+      if (!s || !s.trigger) return false;
+      if (!query) return true;
+      return s.trigger.toLowerCase().startsWith(query) || String(s.title || "").toLowerCase().includes(query);
+    });
+    return {
+      query,
+      tokenStart: text.length - (m[1].length + 1), // index of "/"
+      matches: matches.slice(0, 6)
+    };
   }
 
   const api = {
@@ -944,7 +1147,13 @@
     sanitizeArchiveEntry,
     mergeArchive,
     searchArchive,
-    mergeSettings
+    mergeSettings,
+    extractCodeBlocksFromTurns,
+    buildCodeZipManifest,
+    buildOutlineItems,
+    normalizeSnippetTrigger,
+    sanitizeSnippet,
+    findActiveSnippetQuery
   };
 
   if (typeof module !== "undefined" && module.exports) {

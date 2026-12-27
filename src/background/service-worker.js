@@ -1,4 +1,6 @@
-importScripts("../shared/defaults.js", "../shared/core.js");
+if (typeof importScripts === "function") {
+  importScripts("../shared/defaults.js", "../shared/core.js");
+}
 
 const Defaults = globalThis.TokenBarDefaults;
 const Core = globalThis.TokenBarCore;

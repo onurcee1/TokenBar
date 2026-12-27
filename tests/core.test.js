@@ -8,6 +8,7 @@ const path = require("node:path");
 const Defaults = require("../src/shared/defaults.js");
 const Core = require("../src/shared/core.js");
 const I18n = require("../src/shared/i18n.js");
+const Zip = require("../src/shared/zip.js");
 
 describe("TokenBar token & quota helpers", () => {
   it("estimates zero tokens for empty text and higher density for code/non-ASCII", () => {
@@ -323,5 +324,87 @@ describe("TokenBar live quota parsers", () => {
     assert.equal(Core.formatCountdownLive(26 * 3600000), "1d 2h");
     assert.equal(Core.formatRelativeAge(12000), "12s");
     assert.equal(Core.formatRelativeAge(180000), "3m");
+  });
+});
+
+describe("TokenBar v0.4 outline, snippets & code ZIP", () => {
+  it("extracts code blocks with smart filenames, deduplication & safe paths", () => {
+    const turns = [
+      {
+        role: "assistant",
+        content: [
+          "Here is the backend file:\n```js\n// src/server.js\nconsole.log('ok');\n```",
+          "And `styles.css`:\n```css\nbody { color: #111; }\n```",
+          "Duplicate name test:\n```js\n// src/server.js\nconsole.log('v2');\n```",
+          "Path traversal attempt:\n```py\n# ../../etc/passwd.py\nprint('safe')\n```",
+          "Fallback language:\n```python\nprint('hi')\n```"
+        ].join("\n\n")
+      }
+    ];
+    const blocks = Core.extractCodeBlocksFromTurns(turns);
+    assert.equal(blocks.length, 5);
+    assert.equal(blocks[0].name, "src/server.js");
+    assert.equal(blocks[1].name, "styles.css");
+    assert.equal(blocks[2].name, "src/server-2.js");
+    assert.equal(blocks[3].name, "etc/passwd.py"); // ".." stripped!
+    assert.ok(!blocks[3].name.includes(".."));
+    assert.equal(blocks[4].name, "snippet-05.py");
+
+    const readme = Core.buildCodeZipManifest(blocks, { title: "Demo", platform: "claude" });
+    assert.ok(readme.includes("Files: 5"));
+    assert.ok(readme.includes("`src/server.js`"));
+  });
+
+  it("builds a structurally valid PKZIP archive with CRC-32 and UTF-8 flag", () => {
+    const zipBytes = Zip.buildZip([
+      { name: "README.md", content: "# Merhaba dünya\n" },
+      { name: "../bad/app.js", content: "console.log(1);\n" },
+      { name: "app.js", content: "console.log(2);\n" }
+    ]);
+    assert.ok(zipBytes instanceof Uint8Array);
+    // Local header PK\x03\x04
+    assert.equal(zipBytes[0], 0x50);
+    assert.equal(zipBytes[1], 0x4b);
+    assert.equal(zipBytes[2], 0x03);
+    assert.equal(zipBytes[3], 0x04);
+    // End of central directory signature at tail (PK\x05\x06)
+    const eocdOffset = zipBytes.length - 22;
+    assert.equal(zipBytes[eocdOffset], 0x50);
+    assert.equal(zipBytes[eocdOffset + 1], 0x4b);
+    assert.equal(zipBytes[eocdOffset + 2], 0x05);
+    assert.equal(zipBytes[eocdOffset + 3], 0x06);
+    assert.equal(Zip.sanitizeZipPath("../../etc/shadow"), "etc/shadow");
+    assert.equal(Zip.sanitizeZipPath("C:\\Windows\\foo.txt"), "Windows/foo.txt");
+  });
+
+  it("builds numbered outline items from user prompts only", () => {
+    const items = Core.buildOutlineItems([
+      { role: "user", content: "First question about Manifest V3" },
+      { role: "assistant", content: "Here is a very long answer..." },
+      { role: "user", content: "A ".repeat(50) + "long question" }
+    ]);
+    assert.equal(items.length, 2);
+    assert.equal(items[0].num, 1);
+    assert.equal(items[0].index, 0);
+    assert.equal(items[1].num, 2);
+    assert.equal(items[1].index, 2);
+    assert.ok(items[1].label.endsWith("…"));
+  });
+
+  it("matches /shortcut triggers without false-positiving URLs or file paths", () => {
+    const snippets = Defaults.DEFAULT_SNIPPETS;
+    const hit = Core.findActiveSnippetQuery("Check this /oz", snippets);
+    assert.ok(hit);
+    assert.equal(hit.query, "oz");
+    assert.equal(hit.matches.length, 1);
+    assert.equal(hit.matches[0].trigger, "ozet");
+
+    const openAll = Core.findActiveSnippetQuery("/", snippets);
+    assert.ok(openAll);
+    assert.equal(openAll.matches.length, 4);
+
+    assert.equal(Core.findActiveSnippetQuery("https://example.com/ozet", snippets), null);
+    assert.equal(Core.findActiveSnippetQuery("edit src/app", snippets), null);
+    assert.equal(Core.normalizeSnippetTrigger(" /Özet! Fix_1 "), "ozetfix_1");
   });
 });

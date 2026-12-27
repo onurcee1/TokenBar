@@ -21,6 +21,7 @@
   let usageEvents = [];
   let liveQuotaMap = {};
   let archive = [];
+  let snippets = Defaults.DEFAULT_SNIPPETS.slice();
   let activePlatformFilter = "all";
 
   function tr(key, vars) {
@@ -99,11 +100,15 @@
       STORAGE_KEYS.settings,
       STORAGE_KEYS.usageEvents,
       STORAGE_KEYS.archive,
-      STORAGE_KEYS.liveQuota
+      STORAGE_KEYS.liveQuota,
+      STORAGE_KEYS.snippets
     ]);
     settings = Core.mergeSettings(Defaults.DEFAULT_SETTINGS, data[STORAGE_KEYS.settings]);
     usageEvents = Core.pruneUsageEvents(data[STORAGE_KEYS.usageEvents] || [], Date.now());
     archive = Array.isArray(data[STORAGE_KEYS.archive]) ? data[STORAGE_KEYS.archive] : [];
+    snippets = Array.isArray(data[STORAGE_KEYS.snippets])
+      ? data[STORAGE_KEYS.snippets].map(Core.sanitizeSnippet).filter(Boolean)
+      : Defaults.DEFAULT_SNIPPETS.slice();
     liveQuotaMap = data[STORAGE_KEYS.liveQuota] && typeof data[STORAGE_KEYS.liveQuota] === "object"
       ? data[STORAGE_KEYS.liveQuota]
       : {};
@@ -127,12 +132,23 @@
     document.getElementById("local-badge").textContent = tr("localOnlyBadge");
     document.getElementById("tab-usage").textContent = tr("popupTabUsage");
     document.getElementById("tab-search").textContent = tr("popupTabSearch");
+    document.getElementById("tab-prompts").textContent = tr("popupTabPrompts");
     document.getElementById("tab-settings").textContent = tr("popupTabSettings");
+    document.getElementById("snippet-hint").textContent = tr("snippetHint");
+    document.getElementById("sn-trigger").placeholder = tr("snippetTriggerPlaceholder");
+    document.getElementById("sn-title").placeholder = tr("snippetTitlePlaceholder");
+    document.getElementById("sn-body").placeholder = tr("snippetBodyPlaceholder");
+    document.getElementById("btn-sn-add").textContent = tr("snippetAdd");
+    document.getElementById("lbl-snippets-header").textContent = tr("snippetsHeader");
     document.getElementById("usage-disclaimer").textContent = tr("usageDisclaimer");
     document.getElementById("search-input").placeholder = tr("searchPlaceholder");
     document.getElementById("lbl-theme").textContent = tr("settingTheme");
     document.getElementById("lbl-show-hud").textContent = tr("settingHud");
     document.getElementById("lbl-show-hud-hint").textContent = tr("settingHudHint");
+    document.getElementById("lbl-show-outline").textContent = tr("settingOutline");
+    document.getElementById("lbl-show-outline-hint").textContent = tr("settingOutlineHint");
+    document.getElementById("lbl-enable-snippets").textContent = tr("settingSnippets");
+    document.getElementById("lbl-enable-snippets-hint").textContent = tr("settingSnippetsHint");
     document.getElementById("lbl-live-quota").textContent = tr("settingLiveQuota");
     document.getElementById("lbl-live-quota-hint").textContent = tr("settingLiveQuotaHint");
     document.getElementById("lbl-auto-archive").textContent = tr("settingAutoArchive");
@@ -342,8 +358,39 @@
     }
   }
 
+  function renderSnippets() {
+    const list = document.getElementById("snippet-list");
+    list.textContent = "";
+    if (snippets.length === 0) {
+      list.appendChild(el("div", "empty-state", tr("snippetEmpty")));
+      return;
+    }
+    for (const sn of snippets) {
+      const card = el("div", "snippet-card");
+      const top = el("div", "snippet-card-top");
+      const left = el("div", "snippet-card-left");
+      left.appendChild(el("span", "snippet-trig", `/${sn.trigger}`));
+      left.appendChild(el("span", "snippet-card-title", sn.title));
+      top.appendChild(left);
+
+      const del = el("button", "snippet-del-btn", tr("snippetDelete"));
+      del.type = "button";
+      del.addEventListener("click", async () => {
+        snippets = snippets.filter((item) => item.id !== sn.id);
+        await chrome.storage.local.set({ [STORAGE_KEYS.snippets]: snippets });
+        renderSnippets();
+      });
+      top.appendChild(del);
+      card.appendChild(top);
+      card.appendChild(el("div", "snippet-card-body", sn.content));
+      list.appendChild(card);
+    }
+  }
+
   function renderSettingsForm() {
     document.getElementById("opt-show-hud").checked = Boolean(settings.showHud);
+    document.getElementById("opt-show-outline").checked = settings.showOutline !== false;
+    document.getElementById("opt-enable-snippets").checked = settings.enableSnippets !== false;
     document.getElementById("opt-live-quota").checked = settings.enableLiveQuota !== false;
     document.getElementById("opt-auto-archive").checked = Boolean(settings.autoArchive);
     document.getElementById("opt-warn-pct").value = String(settings.warnAtPct);
@@ -428,16 +475,41 @@
       renderUsageCards();
       renderFilterChips();
       renderSearch();
+      renderSnippets();
       renderSettingsForm();
     });
 
     document.getElementById("search-input").addEventListener("input", renderSearch);
+
+    document.getElementById("snippet-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("sn-status");
+      const rawTrigger = document.getElementById("sn-trigger").value;
+      const rawTitle = document.getElementById("sn-title").value;
+      const rawBody = document.getElementById("sn-body").value;
+      const clean = Core.sanitizeSnippet({ trigger: rawTrigger, title: rawTitle, content: rawBody });
+      if (!clean) {
+        status.textContent = tr("snippetInvalid");
+        return;
+      }
+      // Replace existing snippet with same trigger so editing is effortless
+      snippets = [clean, ...snippets.filter((s) => s.trigger !== clean.trigger)];
+      await chrome.storage.local.set({ [STORAGE_KEYS.snippets]: snippets });
+      document.getElementById("sn-trigger").value = "";
+      document.getElementById("sn-title").value = "";
+      document.getElementById("sn-body").value = "";
+      status.textContent = tr("snippetSaved");
+      setTimeout(() => (status.textContent = ""), 2000);
+      renderSnippets();
+    });
 
     document.getElementById("settings-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const next = {
         ...settings,
         showHud: document.getElementById("opt-show-hud").checked,
+        showOutline: document.getElementById("opt-show-outline").checked,
+        enableSnippets: document.getElementById("opt-enable-snippets").checked,
         enableLiveQuota: document.getElementById("opt-live-quota").checked,
         autoArchive: document.getElementById("opt-auto-archive").checked,
         warnAtPct: Number(document.getElementById("opt-warn-pct").value),
@@ -463,9 +535,10 @@
       const payload = JSON.stringify(
         {
           app: "TokenBar",
-          version: "0.3.0",
+          version: "0.4.0",
           exportedAt: new Date().toISOString(),
-          archive
+          archive,
+          snippets
         },
         null,
         2
@@ -522,6 +595,7 @@
     renderUsageCards();
     renderFilterChips();
     renderSearch();
+    renderSnippets();
     renderSettingsForm();
     bindEvents();
 
