@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TokenBar</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <img src="../../icons/icon48.png" alt="TokenBar" class="brand-icon" />
+      <div>
+        <div class="brand-name">TokenBar</div>
+        <div class="brand-sub" id="local-badge">100% Local · Zero Server</div>
+      </div>
+    </div>
+    <button type="button" id="lang-toggle" class="chip-btn" title="Switch language">TR / EN</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="usage" id="tab-usage">Usage</button>
+    <button type="button" class="tab" data-tab="search" id="tab-search">Search</button>
+    <button type="button" class="tab" data-tab="settings" id="tab-settings">Settings</button>
+  </nav>
+
+  <main class="content">
+    <!-- USAGE TAB -->
+    <section id="panel-usage" class="panel active">
+      <p class="disclaimer" id="usage-disclaimer"></p>
+      <div id="platform-cards" class="cards"></div>
+    </section>
+
+    <!-- SEARCH TAB -->
+    <section id="panel-search" class="panel">
+      <input type="search" id="search-input" class="input" autocomplete="off" />
+      <div id="filter-chips" class="filter-row"></div>
+      <div id="search-results" class="results"></div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="panel-settings" class="panel">
+      <form id="settings-form" class="form">
+        <label class="toggle-row">
+          <span id="lbl-show-hud"></span>
+          <input type="checkbox" id="opt-show-hud" />
+        </label>
+        <label class="toggle-row">
+          <span id="lbl-live-quota"></span>
+          <input type="checkbox" id="opt-live-quota" />
+        </label>
+        <label class="toggle-row">
+          <span id="lbl-auto-archive"></span>
+          <input type="checkbox" id="opt-auto-archive" />
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span id="lbl-warn-pct"></span>
+            <input type="number" id="opt-warn-pct" min="10" max="99" class="input small" />
+          </label>
+          <label class="field">
+            <span id="lbl-crit-pct"></span>
+            <input type="number" id="opt-crit-pct" min="10" max="100" class="input small" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span id="lbl-handoff-budget"></span>
+          <select id="opt-handoff-budget" class="input small">
+            <option value="short" id="opt-budget-short"></option>
+            <option value="balanced" id="opt-budget-balanced"></option>
+            <option value="full" id="opt-budget-full"></option>
+          </select>
+        </label>
+
+        <div class="section-heading" id="lbl-caps-header"></div>
+        <div id="caps-editor" class="caps-editor"></div>
+
+        <button type="submit" class="btn-primary" id="btn-save"></button>
+        <div id="save-status" class="status-msg"></div>
+      </form>
+
+      <div class="divider"></div>
+      <div class="section-heading" id="lbl-data-header"></div>
+      <div class="btn-row">
+        <button type="button" class="btn-secondary" id="btn-export-json"></button>
+        <button type="button" class="btn-secondary" id="btn-import-json"></button>
+        <button type="button" class="btn-danger" id="btn-clear-archive"></button>
+      </div>
+      <input type="file" id="import-file-input" accept="application/json" hidden />
+      <div id="data-status" class="status-msg"></div>
+    </section>
+  </main>
+
+  <script src="../shared/defaults.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
