@@ -904,6 +904,7 @@
         windowMessageCap: Math.max(1, Number(usrP.windowMessageCap) || defP.windowMessageCap)
       };
     }
+    out.theme = ["system", "light", "dark"].includes(out.theme) ? out.theme : "system";
     out.warnAtPct = Math.min(99, Math.max(10, Number(out.warnAtPct) || defaults.warnAtPct));
     out.criticalAtPct = Math.min(100, Math.max(out.warnAtPct, Number(out.criticalAtPct) || defaults.criticalAtPct));
     return out;

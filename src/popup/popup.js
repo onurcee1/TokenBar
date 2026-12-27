@@ -5,6 +5,17 @@
   const Core = globalThis.TokenBarCore;
   const I18n = globalThis.TokenBarI18n;
   const { STORAGE_KEYS, PLATFORMS, PLATFORM_ORDER } = Defaults;
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  const ICON_PATHS = {
+    search: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z", "m21 21-4.35-4.35"],
+    refresh: ["M21 12a9 9 0 1 1-2.64-6.36", "M21 3v6h-6"],
+    external: ["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14 21 3"],
+    sun: ["M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
+    moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+    monitor: ["M2 5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5Z", "M8 21h8", "M12 17v4"],
+    reset: ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"]
+  };
 
   let settings = Core.mergeSettings(Defaults.DEFAULT_SETTINGS, {});
   let usageEvents = [];
@@ -21,6 +32,42 @@
     if (className) node.className = className;
     if (text !== undefined && text !== null) node.textContent = text;
     return node;
+  }
+
+  function svgIcon(name) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.9");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("class", "ico");
+    for (const d of ICON_PATHS[name] || []) {
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  function themeIconName(theme) {
+    if (theme === "light") return "sun";
+    if (theme === "dark") return "moon";
+    return "monitor";
+  }
+
+  function applyTheme() {
+    const theme = settings.theme || "system";
+    document.documentElement.setAttribute("data-theme", theme);
+    const btn = document.getElementById("theme-cycle");
+    btn.textContent = "";
+    btn.appendChild(svgIcon(themeIconName(theme)));
+    btn.title = `${tr("settingTheme")}: ${tr(`theme${theme.charAt(0).toUpperCase() + theme.slice(1)}`)}`;
+
+    document.querySelectorAll(".theme-opt").forEach((opt) => {
+      opt.classList.toggle("active", opt.dataset.themeVal === theme);
+    });
   }
 
   function renderHighlighted(container, text, query) {
@@ -62,6 +109,20 @@
       : {};
   }
 
+  function renderThemeButtons() {
+    const defs = [
+      { id: "btn-theme-system", val: "system", icon: "monitor", label: tr("themeSystem") },
+      { id: "btn-theme-light", val: "light", icon: "sun", label: tr("themeLight") },
+      { id: "btn-theme-dark", val: "dark", icon: "moon", label: tr("themeDark") }
+    ];
+    for (const d of defs) {
+      const btn = document.getElementById(d.id);
+      btn.textContent = "";
+      btn.appendChild(svgIcon(d.icon));
+      btn.appendChild(document.createTextNode(d.label));
+    }
+  }
+
   function applyTexts() {
     document.getElementById("local-badge").textContent = tr("localOnlyBadge");
     document.getElementById("tab-usage").textContent = tr("popupTabUsage");
@@ -69,22 +130,33 @@
     document.getElementById("tab-settings").textContent = tr("popupTabSettings");
     document.getElementById("usage-disclaimer").textContent = tr("usageDisclaimer");
     document.getElementById("search-input").placeholder = tr("searchPlaceholder");
+    document.getElementById("lbl-theme").textContent = tr("settingTheme");
     document.getElementById("lbl-show-hud").textContent = tr("settingHud");
+    document.getElementById("lbl-show-hud-hint").textContent = tr("settingHudHint");
     document.getElementById("lbl-live-quota").textContent = tr("settingLiveQuota");
+    document.getElementById("lbl-live-quota-hint").textContent = tr("settingLiveQuotaHint");
     document.getElementById("lbl-auto-archive").textContent = tr("settingAutoArchive");
+    document.getElementById("lbl-auto-archive-hint").textContent = tr("settingAutoArchiveHint");
     document.getElementById("lbl-warn-pct").textContent = tr("settingWarnPct");
     document.getElementById("lbl-crit-pct").textContent = tr("settingCritPct");
     document.getElementById("lbl-handoff-budget").textContent = tr("settingHandoffBudget");
     document.getElementById("opt-budget-short").textContent = tr("budgetShort");
     document.getElementById("opt-budget-balanced").textContent = tr("budgetBalanced");
     document.getElementById("opt-budget-full").textContent = tr("budgetFull");
-    document.getElementById("lbl-caps-header").textContent = tr("settingCapsHeader");
+    document.getElementById("lbl-caps-header").textContent = tr("advancedLimits");
     document.getElementById("btn-save").textContent = tr("settingSave");
     document.getElementById("lbl-data-header").textContent = tr("dataHeader");
     document.getElementById("btn-export-json").textContent = tr("btnExportJson");
     document.getElementById("btn-import-json").textContent = tr("btnImportJson");
     document.getElementById("btn-clear-archive").textContent = tr("btnClearArchive");
-    document.getElementById("lang-toggle").textContent = settings.language === "tr" ? "TR → EN" : "EN → TR";
+    document.getElementById("lang-toggle").textContent = settings.language === "tr" ? "EN" : "TR";
+
+    const searchIconSlot = document.getElementById("search-icon-slot");
+    searchIconSlot.textContent = "";
+    searchIconSlot.appendChild(svgIcon("search"));
+
+    renderThemeButtons();
+    applyTheme();
   }
 
   function renderUsageCards() {
@@ -178,8 +250,11 @@
       card.appendChild(stats);
 
       const actions = el("div", "card-actions");
-      const openBtn = el("button", "mini-btn", tr("openSite"));
+
+      const openBtn = el("button", "mini-btn");
       openBtn.type = "button";
+      openBtn.appendChild(svgIcon("external"));
+      openBtn.appendChild(document.createTextNode(tr("openSite")));
       openBtn.addEventListener("click", () => chrome.tabs.create({ url: meta.newChatUrl }));
       actions.appendChild(openBtn);
 
@@ -190,22 +265,24 @@
         actions.appendChild(usageBtn);
       }
 
-      const refreshBtn = el("button", "mini-btn", tr("liveQuotaRefresh"));
+      const refreshBtn = el("button", "mini-btn");
       refreshBtn.type = "button";
+      refreshBtn.title = tr("liveQuotaRefresh");
+      refreshBtn.appendChild(svgIcon("refresh"));
       refreshBtn.addEventListener("click", async () => {
         const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (activeTab && activeTab.id) {
           chrome.tabs.sendMessage(activeTab.id, { type: "TB_REFRESH_LIVE_QUOTA" }).catch(() => {});
         }
-        refreshBtn.textContent = tr("liveQuotaRefreshing");
-        setTimeout(() => {
-          refreshBtn.textContent = tr("liveQuotaRefresh");
-        }, 1200);
+        refreshBtn.style.opacity = "0.5";
+        setTimeout(() => (refreshBtn.style.opacity = "1"), 900);
       });
       actions.appendChild(refreshBtn);
 
-      const resetBtn = el("button", "mini-btn", tr("resetCounter"));
+      const resetBtn = el("button", "mini-btn");
       resetBtn.type = "button";
+      resetBtn.title = tr("resetCounter");
+      resetBtn.appendChild(svgIcon("reset"));
       resetBtn.addEventListener("click", async () => {
         usageEvents = usageEvents.filter((e) => e.platform !== pid);
         await chrome.storage.local.set({ [STORAGE_KEYS.usageEvents]: usageEvents });
@@ -315,6 +392,12 @@
     }
   }
 
+  async function setTheme(nextTheme) {
+    settings.theme = nextTheme;
+    applyTheme();
+    await chrome.storage.local.set({ [STORAGE_KEYS.settings]: settings });
+  }
+
   function bindEvents() {
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -326,6 +409,16 @@
           document.getElementById("search-input").focus();
         }
       });
+    });
+
+    document.getElementById("theme-cycle").addEventListener("click", () => {
+      const order = ["system", "light", "dark"];
+      const next = order[(order.indexOf(settings.theme || "system") + 1) % order.length];
+      setTheme(next);
+    });
+
+    document.querySelectorAll(".theme-opt").forEach((opt) => {
+      opt.addEventListener("click", () => setTheme(opt.dataset.themeVal));
     });
 
     document.getElementById("lang-toggle").addEventListener("click", async () => {
@@ -370,7 +463,7 @@
       const payload = JSON.stringify(
         {
           app: "TokenBar",
-          version: "0.1.0",
+          version: "0.3.0",
           exportedAt: new Date().toISOString(),
           archive
         },
@@ -432,7 +525,6 @@
     renderSettingsForm();
     bindEvents();
 
-    // Ask the currently open AI tab for a fresh reading immediately on popup open
     chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
       if (tab && tab.id) {
         chrome.tabs.sendMessage(tab.id, { type: "TB_REFRESH_LIVE_QUOTA" }).catch(() => {});
@@ -449,7 +541,6 @@
       }
     });
 
-    // Smooth in-place 1s countdown & age tick without replacing DOM buttons
     setInterval(() => {
       const usageActive = document.getElementById("panel-usage").classList.contains("active");
       if (!usageActive) return;

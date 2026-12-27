@@ -89,7 +89,23 @@
       liveQuotaUpdated: "updated {time} ago",
       liveQuotaResetIn: "resets {time}",
       liveQuotaResetNow: "resetting…",
-      settingLiveQuota: "Fetch real-time limits from active tabs (Claude / ChatGPT)"
+      settingLiveQuota: "Fetch real-time limits from active tabs",
+      settingLiveQuotaHint: "Claude, ChatGPT & Gemini same-origin only",
+      settingTheme: "Appearance",
+      themeSystem: "System",
+      themeLight: "Light",
+      themeDark: "Dark",
+      exportShort: "Export .md",
+      copyShort: "Copy .md",
+      handoffLabel: "Continue in",
+      copyHandoffShort: "Copy handoff prompt",
+      rescanShort: "Re-scan chat",
+      hideShort: "Hide bar",
+      openOfficialShort: "Official usage page",
+      advancedLimits: "Advanced limits & windows",
+      navHint: "↑↓ navigate · Enter run · Esc close",
+      settingHudHint: "Floating pill in corner of AI chats",
+      settingAutoArchiveHint: "Stored only on this device for search"
     },
     tr: {
       appName: "TokenBar",
@@ -178,7 +194,23 @@
       liveQuotaUpdated: "{time} önce güncellendi",
       liveQuotaResetIn: "{time} sonra yenilenir",
       liveQuotaResetNow: "yenileniyor…",
-      settingLiveQuota: "Açık sekmelerden gerçek zamanlı limit çek (Claude / ChatGPT)"
+      settingLiveQuota: "Açık sekmelerden canlı limit çek",
+      settingLiveQuotaHint: "Sadece Claude, ChatGPT ve Gemini kendi oturumu",
+      settingTheme: "Görünüm",
+      themeSystem: "Sistem",
+      themeLight: "Açık",
+      themeDark: "Koyu",
+      exportShort: ".md İndir",
+      copyShort: ".md Kopyala",
+      handoffLabel: "Şurada devam et",
+      copyHandoffShort: "Handoff metnini kopyala",
+      rescanShort: "Sohbeti tara",
+      hideShort: "Çubuğu gizle",
+      openOfficialShort: "Resmi kullanım sayfası",
+      advancedLimits: "Gelişmiş limit ve pencereler",
+      navHint: "↑↓ seç · Enter aç · Esc kapat",
+      settingHudHint: "AI sitelerinde köşede minimal yüzen çubuk",
+      settingAutoArchiveHint: "Arama için sadece bu cihazda saklanır"
     }
   };
 

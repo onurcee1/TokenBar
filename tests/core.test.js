@@ -217,9 +217,12 @@ describe("TokenBar handoff packet & local search", () => {
     assert.deepEqual(trKeys, enKeys);
 
     // Ensure defaults merge safely with malformed input
-    const merged = Core.mergeSettings(Defaults.DEFAULT_SETTINGS, { warnAtPct: -5, platforms: { claude: { contextLimit: 0 } } });
+    const merged = Core.mergeSettings(Defaults.DEFAULT_SETTINGS, { warnAtPct: -5, theme: "neon", platforms: { claude: { contextLimit: 0 } } });
     assert.equal(merged.warnAtPct, 10);
+    assert.equal(merged.theme, "system");
     assert.equal(merged.platforms.claude.contextLimit, Defaults.DEFAULT_SETTINGS.platforms.claude.contextLimit);
+    assert.equal(Core.mergeSettings(Defaults.DEFAULT_SETTINGS, { theme: "light" }).theme, "light");
+    assert.equal(Core.mergeSettings(Defaults.DEFAULT_SETTINGS, { theme: "dark" }).theme, "dark");
   });
 });
 

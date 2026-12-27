@@ -14,6 +14,22 @@
 
   const platformMeta = Defaults.PLATFORMS[platform];
   const { STORAGE_KEYS, HANDOFF_BUDGETS, PLATFORM_ORDER } = Defaults;
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  // Crisp stroke-based inline SVG icon paths (zero external dependencies)
+  const ICON_PATHS = {
+    search: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z", "m21 21-4.35-4.35"],
+    download: ["M12 3v12", "m7 10 5 5 5-5", "M5 21h14"],
+    copy: ["M9 9h10v10H9z", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"],
+    send: ["m22 2-7 20-4-9-9-4Z", "M22 2 11 13"],
+    refresh: ["M21 12a9 9 0 1 1-2.64-6.36", "M21 3v6h-6"],
+    external: ["M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", "M15 3h6v6", "M10 14 21 3"],
+    eyeOff: ["M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94", "M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19", "m1 1 22 22"],
+    sun: ["M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
+    moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+    monitor: ["M2 5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5Z", "M8 21h8", "M12 17v4"],
+    sparkles: ["M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"]
+  };
 
   let state = {
     settings: Core.mergeSettings(Defaults.DEFAULT_SETTINGS, {}),
@@ -30,7 +46,9 @@
     lastUrl: window.location.href,
     lastLoggedSendTs: 0,
     lastArchiveHash: "",
-    handoffBudget: "balanced"
+    handoffBudget: "balanced",
+    selectedIdx: 0,
+    navItems: []
   };
 
   let hostEl = null;
@@ -55,12 +73,31 @@
     return node;
   }
 
+  function svgIcon(name, small = false) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.9");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("class", small ? "tb-ico tb-ico-sm" : "tb-ico");
+    const paths = ICON_PATHS[name] || [];
+    for (const d of paths) {
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  function applyTheme() {
+    if (!hostEl) return;
+    hostEl.setAttribute("data-theme", state.settings.theme || "system");
+  }
+
   function renderHighlightedText(container, snippet, query) {
     const q = String(query || "").trim();
-    if (!q) {
-      container.textContent = snippet;
-      return;
-    }
     const firstTerm = q.split(/\s+/).filter(Boolean)[0];
     if (!firstTerm) {
       container.textContent = snippet;
@@ -75,9 +112,7 @@
         container.appendChild(document.createTextNode(snippet.slice(cursor)));
         break;
       }
-      if (idx > cursor) {
-        container.appendChild(document.createTextNode(snippet.slice(cursor, idx)));
-      }
+      if (idx > cursor) container.appendChild(document.createTextNode(snippet.slice(cursor, idx)));
       const mark = document.createElement("mark");
       mark.textContent = snippet.slice(idx, idx + firstTerm.length);
       container.appendChild(mark);
@@ -99,6 +134,7 @@
     state.archive = Array.isArray(data[STORAGE_KEYS.archive]) ? data[STORAGE_KEYS.archive] : [];
     const liveMap = data[STORAGE_KEYS.liveQuota];
     state.liveQuota = liveMap && typeof liveMap === "object" ? (liveMap[platform] || null) : null;
+    applyTheme();
 
     const pending = data[STORAGE_KEYS.pendingHandoff];
     if (pending && pending.targetPlatform === platform && Date.now() - (pending.createdAt || 0) < 5 * 60000) {
@@ -133,13 +169,10 @@
           }
         });
         chrome.runtime.sendMessage({ type: "TB_REFRESH_BADGE" }).catch(() => {});
-        renderPill();
-        if (state.paletteOpen && paletteQuotaStripEl) renderPaletteQuotaStrip(paletteQuotaStripEl);
-        return true;
       }
       renderPill();
       if (state.paletteOpen && paletteQuotaStripEl) renderPaletteQuotaStrip(paletteQuotaStripEl);
-      return false;
+      return Boolean(snap);
     } finally {
       state.liveQuotaInFlight = false;
     }
@@ -150,6 +183,7 @@
     hostEl = document.createElement("div");
     hostEl.id = "tokenbar-root";
     hostEl.setAttribute("data-tokenbar-ignore", "true");
+    hostEl.setAttribute("data-theme", state.settings.theme || "system");
     shadow = hostEl.attachShadow({ mode: "open" });
 
     try {
@@ -159,9 +193,8 @@
       style.textContent = cssText;
       shadow.appendChild(style);
     } catch {
-      // Safe fallback minimal style if extension reloaded
       const style = document.createElement("style");
-      style.textContent = ":host{all:initial;font-family:sans-serif;} .tb-pill{position:fixed;top:12px;right:16px;z-index:2147483640;background:#0f151e;color:#e6edf3;padding:6px 10px;border-radius:999px;cursor:pointer;}";
+      style.textContent = ":host{all:initial;font-family:sans-serif;} .tb-pill{position:fixed;top:12px;right:16px;z-index:2147483640;background:#14171c;color:#eef1f5;padding:6px 10px;border-radius:999px;cursor:pointer;}";
       shadow.appendChild(style);
     }
 
@@ -175,7 +208,7 @@
     const toast = el("div", "tb-toast", msg);
     shadow.appendChild(toast);
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.remove(), 3200);
+    toastTimer = setTimeout(() => toast.remove(), 3000);
   }
 
   function getStatuses() {
@@ -216,7 +249,7 @@
       });
       return `${tr("appName")} [${tr("liveBadge")}] — ${parts.join(" · ")} | ~${Core.formatCompactNumber(ctx.tokens)} ${tr("contextShort")}`;
     }
-    return `${tr("appName")} [${tr("estBadge")}] (${tr("shortcutHint")}) — ${quota.usedMessages}/${quota.cap} ${tr("msgsShort")} | ${tr("localOnlyBadge")}`;
+    return `${tr("appName")} (${tr("shortcutHint")}) — ${quota.usedMessages}/${quota.cap} ${tr("msgsShort")} · ~${Core.formatCompactNumber(ctx.tokens)} ${tr("contextShort")}`;
   }
 
   function renderPill() {
@@ -253,54 +286,45 @@
 
     pillEl.appendChild(el("span", "tb-dot"));
 
-    if (liveFresh && livePrimary) {
-      pillEl.appendChild(el("span", "tb-live-tag", tr("liveBadge")));
-      const liveMetric = el("span", "tb-metric");
-      liveMetric.appendChild(document.createTextNode(`${livePrimary.pct}%`));
-      liveMetric.appendChild(el("span", "tb-metric-sub", ` ${livePrimary.label}`));
-      pillEl.appendChild(liveMetric);
+    const pctForBar = liveFresh && livePrimary ? livePrimary.pct : Math.max(ctx.pct, quota.pct);
+    const meter = el("span", "tb-pill-meter");
+    const meterFill = el("span", "tb-pill-meter-fill");
+    meterFill.style.width = `${Math.min(100, pctForBar)}%`;
+    meter.appendChild(meterFill);
+    pillEl.appendChild(meter);
 
+    if (liveFresh && livePrimary) {
+      const m = el("span", "tb-metric");
+      m.appendChild(document.createTextNode(`${livePrimary.pct}%`));
+      m.appendChild(el("span", "tb-metric-sub", ` ${livePrimary.label}`));
+      pillEl.appendChild(m);
       if (livePrimary.resetsAtMs) {
         const remMs = livePrimary.resetsAtMs - Date.now();
         pillEl.appendChild(el("span", "tb-sep"));
-        const cdMetric = el("span", "tb-metric");
-        cdMetric.appendChild(
-          el("span", "tb-metric-sub", remMs > 0 ? `↺ ${Core.formatCountdownLive(remMs)}` : tr("liveQuotaResetNow"))
-        );
-        pillEl.appendChild(cdMetric);
+        const cd = el("span", "tb-metric-sub", remMs > 0 ? Core.formatCountdownLive(remMs) : tr("liveQuotaResetNow"));
+        pillEl.appendChild(cd);
       }
     } else {
-      const quotaMetric = el("span", "tb-metric");
-      quotaMetric.appendChild(document.createTextNode(`${quota.usedMessages}/${quota.cap}`));
-      quotaMetric.appendChild(el("span", "tb-metric-sub", ` ${tr("msgsShort")}`));
-      pillEl.appendChild(quotaMetric);
+      const m = el("span", "tb-metric");
+      m.appendChild(document.createTextNode(`${quota.usedMessages}/${quota.cap}`));
+      m.appendChild(el("span", "tb-metric-sub", ` ${tr("msgsShort")}`));
+      pillEl.appendChild(m);
+      if (ctx.tokens > 0 || state.draftTokens > 0) {
+        pillEl.appendChild(el("span", "tb-sep"));
+        const cm = el("span", "tb-metric-sub", `~${Core.formatCompactNumber(ctx.tokens)}`);
+        pillEl.appendChild(cm);
+      }
     }
 
-    pillEl.appendChild(el("span", "tb-sep"));
-
-    const ctxMetric = el("span", "tb-metric");
-    ctxMetric.appendChild(document.createTextNode(`~${Core.formatCompactNumber(ctx.tokens)}`));
-    ctxMetric.appendChild(el("span", "tb-metric-sub", ` ${ctx.pct}%`));
-    pillEl.appendChild(ctxMetric);
-
-    if (state.draftTokens > 0) {
-      pillEl.appendChild(el("span", "tb-sep"));
-      const dMetric = el("span", "tb-metric");
-      dMetric.appendChild(document.createTextNode(`+${Core.formatCompactNumber(state.draftTokens)}`));
-      pillEl.appendChild(el("span", "tb-metric-sub", ` ${tr("draftShort")}`));
-      pillEl.appendChild(dMetric);
-    }
-
-    pillEl.appendChild(el("span", "tb-kbd", tr("shortcutHint")));
-
-    const copyBtn = el("button", "tb-pill-action", "⇩");
-    copyBtn.type = "button";
-    copyBtn.title = tr("actionExportMd");
-    copyBtn.addEventListener("click", (e) => {
+    const dlBtn = el("button", "tb-pill-action");
+    dlBtn.type = "button";
+    dlBtn.title = tr("actionExportMd");
+    dlBtn.appendChild(svgIcon("download", true));
+    dlBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       exportMarkdownFile();
     });
-    pillEl.appendChild(copyBtn);
+    pillEl.appendChild(dlBtn);
   }
 
   function renderPaletteQuotaStrip(container) {
@@ -310,21 +334,26 @@
 
     const head = el("div", "tb-quota-strip-head");
     const titleWrap = el("div", "tb-quota-strip-title");
-    titleWrap.appendChild(el("span", "", `${platformMeta.label} · ${tr("liveQuotaTitle")}`));
+    const dot = el("span", "tb-brand-dot");
+    dot.style.background = platformMeta.accent;
+    titleWrap.appendChild(dot);
+    titleWrap.appendChild(el("span", "", platformMeta.label));
     titleWrap.appendChild(el("span", liveFresh ? "tb-live-tag" : "tb-est-tag", liveFresh ? tr("liveBadge") : tr("estBadge")));
     if (liveFresh && state.liveQuota && state.liveQuota.fetchedAt) {
       titleWrap.appendChild(
-        el("span", "tb-quota-reset", tr("liveQuotaUpdated", { time: Core.formatRelativeAge(now - state.liveQuota.fetchedAt) }))
+        el("span", "tb-quota-meta", tr("liveQuotaUpdated", { time: Core.formatRelativeAge(now - state.liveQuota.fetchedAt) }))
       );
     }
     head.appendChild(titleWrap);
 
-    const refBtn = el("button", "tb-mini-refresh", state.liveQuotaInFlight ? tr("liveQuotaRefreshing") : tr("liveQuotaRefresh"));
+    const refBtn = el("button", "tb-mini-refresh");
     refBtn.type = "button";
     refBtn.disabled = state.liveQuotaInFlight;
+    refBtn.appendChild(svgIcon("refresh", true));
+    refBtn.appendChild(document.createTextNode(state.liveQuotaInFlight ? tr("liveQuotaRefreshing") : tr("liveQuotaRefresh")));
     refBtn.addEventListener("click", async () => {
-      refBtn.textContent = tr("liveQuotaRefreshing");
       refBtn.disabled = true;
+      refBtn.lastChild.textContent = tr("liveQuotaRefreshing");
       await refreshLiveQuota(true);
       if (state.paletteOpen && paletteQuotaStripEl) renderPaletteQuotaStrip(paletteQuotaStripEl);
     });
@@ -351,14 +380,14 @@
           ? (w.resetsAtMs > now
               ? tr("liveQuotaResetIn", { time: Core.formatCountdownLive(w.resetsAtMs - now) })
               : tr("liveQuotaResetNow"))
-          : `${100 - w.pct}% left`;
+          : `${100 - w.pct}%`;
         card.appendChild(el("div", "tb-quota-reset", remText));
         grid.appendChild(card);
       }
       container.appendChild(grid);
     } else {
       const diagSuffix = state.liveQuotaDiag && state.liveQuotaDiag !== "ok"
-        ? ` [${state.liveQuotaDiag}]`
+        ? ` · ${state.liveQuotaDiag}`
         : "";
       const note = el(
         "div",
@@ -372,13 +401,15 @@
   function showHandoffBanner(pending) {
     if (!shadow || handoffBannerEl) return;
     handoffBannerEl = el("div", "tb-handoff-banner");
-    const title = el(
-      "div",
-      "tb-handoff-title",
-      tr("handoffBannerTitle", {
-        source: pending.sourceLabel || pending.sourcePlatform || "AI",
-        tokens: Core.formatCompactNumber(pending.estimatedTokens || Core.estimateTokens(pending.text))
-      })
+    const title = el("div", "tb-handoff-title");
+    title.appendChild(svgIcon("send", true));
+    title.appendChild(
+      document.createTextNode(
+        tr("handoffBannerTitle", {
+          source: pending.sourceLabel || pending.sourcePlatform || "AI",
+          tokens: Core.formatCompactNumber(pending.estimatedTokens || Core.estimateTokens(pending.text))
+        })
+      )
     );
     handoffBannerEl.appendChild(title);
 
@@ -479,7 +510,6 @@
 
   async function logSentMessage(estimatedMsgTokens) {
     const now = Date.now();
-    // Guard against Enter + click double-firing on the same send
     if (now - state.lastLoggedSendTs < 1200) return;
     state.lastLoggedSendTs = now;
 
@@ -495,7 +525,6 @@
     chrome.runtime.sendMessage({ type: "TB_REFRESH_BADGE" }).catch(() => {});
     renderPill();
 
-    // Re-fetch live server usage ~4s after message send so the % updates automatically
     if (liveRefreshTimer) clearTimeout(liveRefreshTimer);
     liveRefreshTimer = setTimeout(() => refreshLiveQuota(true), 4000);
   }
@@ -571,8 +600,29 @@
     });
   }
 
+  async function cycleTheme() {
+    const order = ["system", "light", "dark"];
+    const nextIdx = (order.indexOf(state.settings.theme || "system") + 1) % order.length;
+    state.settings.theme = order[nextIdx];
+    applyTheme();
+    await chrome.storage.local.set({ [STORAGE_KEYS.settings]: state.settings });
+  }
+
+  function themeIconName(theme) {
+    if (theme === "light") return "sun";
+    if (theme === "dark") return "moon";
+    return "monitor";
+  }
+
+  function themeLabel(theme) {
+    if (theme === "light") return tr("themeLight");
+    if (theme === "dark") return tr("themeDark");
+    return tr("themeSystem");
+  }
+
   function closePalette() {
     state.paletteOpen = false;
+    state.navItems = [];
     paletteQuotaStripEl = null;
     if (backdropEl) {
       backdropEl.remove();
@@ -580,107 +630,194 @@
     }
   }
 
+  function updateSelectionHighlight() {
+    state.navItems.forEach((entry, idx) => {
+      entry.node.classList.toggle("selected", idx === state.selectedIdx);
+      if (idx === state.selectedIdx) {
+        entry.node.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  function registerNavItem(node, run) {
+    const idx = state.navItems.length;
+    state.navItems.push({ node, run });
+    node.addEventListener("mouseenter", () => {
+      state.selectedIdx = idx;
+      updateSelectionHighlight();
+    });
+  }
+
   function renderPaletteResults(container, query) {
     container.textContent = "";
+    state.navItems = [];
+    state.selectedIdx = 0;
     const q = String(query || "").trim();
 
     if (!q) {
-      container.appendChild(el("div", "tb-section-label", tr("sectionActions")));
-      const actions = [
-        { title: tr("actionExportMd"), tag: ".md", fn: () => { closePalette(); exportMarkdownFile(); } },
-        { title: tr("actionCopyMd"), tag: "Ctrl+C", fn: () => { closePalette(); copyMarkdown(); } },
-        ...PLATFORM_ORDER
-          .filter((pid) => pid !== platform)
-          .map((pid) => ({
-            title: tr(`actionHandoff${pid.charAt(0).toUpperCase() + pid.slice(1)}`),
-            tag: Defaults.PLATFORMS[pid].label,
-            fn: () => doHandoff(pid)
-          })),
-        { title: tr("actionCopyHandoff"), tag: "Prompt", fn: () => doHandoff(null) },
+      // Top 3 crisp action tiles
+      const tiles = el("div", "tb-tiles");
+      const tileDefs = [
+        { icon: "download", label: tr("exportShort"), fn: () => { closePalette(); exportMarkdownFile(); } },
+        { icon: "copy", label: tr("copyShort"), fn: () => { closePalette(); copyMarkdown(); } },
+        { icon: "sparkles", label: tr("copyHandoffShort"), fn: () => doHandoff(null) }
+      ];
+      for (const td of tileDefs) {
+        const tile = el("button", "tb-tile");
+        tile.type = "button";
+        const icoWrap = el("span", "tb-tile-ico");
+        icoWrap.appendChild(svgIcon(td.icon));
+        tile.appendChild(icoWrap);
+        tile.appendChild(el("span", "", td.label));
+        tile.addEventListener("click", td.fn);
+        registerNavItem(tile, td.fn);
+        tiles.appendChild(tile);
+      }
+      container.appendChild(tiles);
+
+      // Compact handoff bar + inline budget selector
+      const handoffRow = el("div", "tb-handoff-row");
+      const targets = el("div", "tb-handoff-targets");
+      targets.appendChild(el("span", "tb-inline-label", `${tr("handoffLabel")}:`));
+      for (const pid of PLATFORM_ORDER.filter((id) => id !== platform)) {
+        const tMeta = Defaults.PLATFORMS[pid];
+        const btn = el("button", "tb-target-btn");
+        btn.type = "button";
+        const bDot = el("span", "tb-brand-dot");
+        bDot.style.background = tMeta.accent;
+        btn.appendChild(bDot);
+        btn.appendChild(document.createTextNode(tMeta.label));
+        btn.addEventListener("click", () => doHandoff(pid));
+        targets.appendChild(btn);
+      }
+      handoffRow.appendChild(targets);
+
+      const seg = el("div", "tb-seg");
+      const budgets = [
+        { id: "short", label: tr("budgetShort").split(" ")[0] },
+        { id: "balanced", label: tr("budgetBalanced").split(" ")[0] },
+        { id: "full", label: tr("budgetFull").split(" ")[0] }
+      ];
+      for (const b of budgets) {
+        const chip = el("button", `tb-seg-btn${state.handoffBudget === b.id ? " active" : ""}`, b.label);
+        chip.type = "button";
+        chip.title = tr(`budget${b.id.charAt(0).toUpperCase() + b.id.slice(1)}`);
+        chip.addEventListener("click", () => {
+          state.handoffBudget = b.id;
+          seg.querySelectorAll(".tb-seg-btn").forEach((c) => c.classList.remove("active"));
+          chip.classList.add("active");
+        });
+        seg.appendChild(chip);
+      }
+      handoffRow.appendChild(seg);
+      container.appendChild(handoffRow);
+
+      // Secondary list items
+      const listItems = [
         {
-          title: tr("actionRescan"),
-          tag: `${state.turns.length} ${tr("msgsShort")}`,
+          icon: "refresh",
+          title: tr("rescanShort"),
+          meta: `${state.turns.length} ${tr("msgsShort")}`,
           fn: () => {
             refreshThread(true);
             showToast(tr("toastRescanned", { count: state.turns.length, tokens: Core.formatCompactNumber(state.contextTokens) }));
             closePalette();
           }
+        },
+        ...(platformMeta.usageUrl
+          ? [{
+              icon: "external",
+              title: tr("openOfficialShort"),
+              meta: platformMeta.label,
+              fn: () => {
+                closePalette();
+                chrome.runtime.sendMessage({ type: "TB_OPEN_URL", url: platformMeta.usageUrl }).catch(() => {
+                  window.open(platformMeta.usageUrl, "_blank", "noopener,noreferrer");
+                });
+              }
+            }]
+          : []),
+        {
+          icon: themeIconName(state.settings.theme),
+          title: tr("settingTheme"),
+          meta: themeLabel(state.settings.theme),
+          fn: async () => {
+            await cycleTheme();
+            renderPaletteResults(container, "");
+          }
+        },
+        {
+          icon: "eyeOff",
+          title: tr("hideShort"),
+          meta: "HUD",
+          fn: async () => {
+            state.settings.showHud = false;
+            await chrome.storage.local.set({ [STORAGE_KEYS.settings]: state.settings });
+            renderPill();
+            showToast(tr("actionShowHudHint"));
+            closePalette();
+          }
         }
       ];
 
-      if (platform === "claude" && platformMeta.usageUrl) {
-        actions.push({
-          title: tr("actionOpenUsage"),
-          tag: "Official",
-          fn: () => {
-            closePalette();
-            chrome.runtime.sendMessage({ type: "TB_OPEN_URL", url: platformMeta.usageUrl }).catch(() => {
-              window.open(platformMeta.usageUrl, "_blank", "noopener,noreferrer");
-            });
-          }
-        });
-      }
-
-      actions.push({
-        title: tr("actionHideHud"),
-        tag: "HUD",
-        fn: async () => {
-          state.settings.showHud = false;
-          await chrome.storage.local.set({ [STORAGE_KEYS.settings]: state.settings });
-          renderPill();
-          showToast(tr("actionShowHudHint"));
-          closePalette();
-        }
-      });
-
-      for (const act of actions) {
+      for (const act of listItems) {
         const btn = el("button", "tb-item");
         btn.type = "button";
-        const main = el("div", "tb-item-main");
-        main.appendChild(el("div", "tb-item-title", act.title));
-        btn.appendChild(main);
-        btn.appendChild(el("span", "tb-platform-tag", act.tag));
+        const left = el("div", "tb-item-left");
+        const icoWrap = el("span", "tb-item-ico");
+        icoWrap.appendChild(svgIcon(act.icon, true));
+        left.appendChild(icoWrap);
+        left.appendChild(el("span", "tb-item-title", act.title));
+        btn.appendChild(left);
+        btn.appendChild(el("span", "tb-item-meta", act.meta));
         btn.addEventListener("click", act.fn);
+        registerNavItem(btn, act.fn);
         container.appendChild(btn);
       }
+
+      updateSelectionHighlight();
       return;
     }
 
     // Current chat search
     const currentMatches = Core.searchMessages(state.turns, q, 20);
-    container.appendChild(el("div", "tb-section-label", `${tr("sectionCurrentChat")} (${currentMatches.length})`));
+    container.appendChild(el("div", "tb-section-label", `${tr("sectionCurrentChat")} · ${currentMatches.length}`));
     if (currentMatches.length === 0) {
       container.appendChild(el("div", "tb-empty", tr("noMatches")));
     } else {
       for (const match of currentMatches) {
-        const btn = el("button", "tb-item");
+        const btn = el("button", "tb-item search-item");
         btn.type = "button";
         const main = el("div", "tb-item-main");
         const titleRow = el("div", "tb-item-title");
-        titleRow.appendChild(el("span", `tb-role-tag ${match.role === "user" ? "tb-role-user" : "tb-role-assistant"}`, match.role === "user" ? tr("you") : tr("assistant")));
+        titleRow.appendChild(
+          el("span", `tb-role-tag ${match.role === "user" ? "tb-role-user" : "tb-role-assistant"}`, match.role === "user" ? tr("you") : tr("assistant"))
+        );
         titleRow.appendChild(el("span", "", `#${match.index + 1}`));
         const snip = el("div", "tb-item-snippet");
         renderHighlightedText(snip, match.snippet, q);
         main.appendChild(titleRow);
         main.appendChild(snip);
         btn.appendChild(main);
-        btn.addEventListener("click", () => {
+        const run = () => {
           const turn = state.turns[match.index];
           closePalette();
           if (turn && turn.element) Adapters.highlightAndScrollTo(turn.element);
-        });
+        };
+        btn.addEventListener("click", run);
+        registerNavItem(btn, run);
         container.appendChild(btn);
       }
     }
 
     // Cross-platform archive search
     const archiveMatches = Core.searchArchive(state.archive, q, "all", 12);
-    container.appendChild(el("div", "tb-section-label", `${tr("sectionAllChats")} (${archiveMatches.length})`));
+    container.appendChild(el("div", "tb-section-label", `${tr("sectionAllChats")} · ${archiveMatches.length}`));
     if (archiveMatches.length === 0) {
       container.appendChild(el("div", "tb-empty", state.archive.length === 0 ? tr("noArchive") : tr("noMatches")));
     } else {
       for (const item of archiveMatches) {
-        const btn = el("button", "tb-item");
+        const btn = el("button", "tb-item search-item");
         btn.type = "button";
         const main = el("div", "tb-item-main");
         main.appendChild(el("div", "tb-item-title", item.title));
@@ -688,8 +825,8 @@
         renderHighlightedText(snip, item.snippet || "", q);
         main.appendChild(snip);
         btn.appendChild(main);
-        btn.appendChild(el("span", "tb-platform-tag", Defaults.PLATFORMS[item.platform]?.label || item.platform));
-        btn.addEventListener("click", () => {
+        btn.appendChild(el("span", "tb-item-meta", Defaults.PLATFORMS[item.platform]?.label || item.platform));
+        const run = () => {
           const target = Core.safeUrl(item.url);
           closePalette();
           if (target) {
@@ -697,15 +834,18 @@
               window.open(target, "_blank", "noopener,noreferrer");
             });
           }
-        });
+        };
+        btn.addEventListener("click", run);
+        registerNavItem(btn, run);
         container.appendChild(btn);
       }
     }
+
+    updateSelectionHighlight();
   }
 
   function openPalette() {
     if (!shadow) return;
-    // Guard against Chrome command + keydown listener double-firing Alt+K
     const now = Date.now();
     if (now - state.lastPaletteToggleTs < 350) return;
     state.lastPaletteToggleTs = now;
@@ -729,7 +869,7 @@
       modal.appendChild(
         el("div", `tb-warning-bar${ctx.level === "critical" ? " critical" : ""}`, tr("warnHighContext", { pct: ctx.pct }))
       );
-    } else if (quota.level !== "ok") {
+    } else if (quota.level !== "ok" && !Core.isLiveQuotaFresh(state.liveQuota, now)) {
       modal.appendChild(
         el(
           "div",
@@ -745,49 +885,32 @@
     }
 
     const searchRow = el("div", "tb-search-row");
+    const sIco = el("span", "tb-search-ico");
+    sIco.appendChild(svgIcon("search"));
+    searchRow.appendChild(sIco);
     const input = el("input", "tb-search-input");
     input.type = "text";
     input.placeholder = tr("searchPlaceholder");
     searchRow.appendChild(input);
-    searchRow.appendChild(el("span", "tb-badge-local", tr("localOnlyBadge")));
+    const escChip = el("button", "tb-esc-chip", "ESC");
+    escChip.type = "button";
+    escChip.addEventListener("click", closePalette);
+    searchRow.appendChild(escChip);
     modal.appendChild(searchRow);
 
     paletteQuotaStripEl = el("div", "tb-quota-strip");
     renderPaletteQuotaStrip(paletteQuotaStripEl);
     modal.appendChild(paletteQuotaStripEl);
 
-    const budgetRow = el("div", "tb-budget-row");
-    budgetRow.appendChild(el("span", "", `${tr("budgetLabel")}:`));
-    const budgets = [
-      { id: "short", label: tr("budgetShort") },
-      { id: "balanced", label: tr("budgetBalanced") },
-      { id: "full", label: tr("budgetFull") }
-    ];
-    for (const b of budgets) {
-      const chip = el("button", `tb-budget-chip${state.handoffBudget === b.id ? " active" : ""}`, b.label);
-      chip.type = "button";
-      chip.addEventListener("click", () => {
-        state.handoffBudget = b.id;
-        budgetRow.querySelectorAll(".tb-budget-chip").forEach((c) => c.classList.remove("active"));
-        chip.classList.add("active");
-      });
-      budgetRow.appendChild(chip);
-    }
-    modal.appendChild(budgetRow);
-
     const resultsEl = el("div", "tb-results");
     renderPaletteResults(resultsEl, "");
     modal.appendChild(resultsEl);
 
     const footer = el("div", "tb-footer");
-    footer.appendChild(
-      el(
-        "span",
-        "",
-        `${platformMeta.label} · ~${Core.formatCompactNumber(ctx.tokens)} / ${Core.formatCompactNumber(ctx.limit)} (${tr("estLabel")}) · ${quota.usedMessages}/${quota.cap} ${tr("msgsShort")}`
-      )
-    );
-    footer.appendChild(el("span", "", tr("escHint")));
+    const leftMeta = el("span", "tb-footer-brand");
+    leftMeta.textContent = `TokenBar · ~${Core.formatCompactNumber(ctx.tokens)} / ${Core.formatCompactNumber(ctx.limit)}`;
+    footer.appendChild(leftMeta);
+    footer.appendChild(el("span", "", tr("navHint")));
     modal.appendChild(footer);
 
     input.addEventListener("input", () => {
@@ -797,6 +920,17 @@
       if (e.key === "Escape") {
         e.preventDefault();
         closePalette();
+      } else if (e.key === "ArrowDown" && state.navItems.length > 0) {
+        e.preventDefault();
+        state.selectedIdx = (state.selectedIdx + 1) % state.navItems.length;
+        updateSelectionHighlight();
+      } else if (e.key === "ArrowUp" && state.navItems.length > 0) {
+        e.preventDefault();
+        state.selectedIdx = (state.selectedIdx - 1 + state.navItems.length) % state.navItems.length;
+        updateSelectionHighlight();
+      } else if (e.key === "Enter" && state.navItems[state.selectedIdx]) {
+        e.preventDefault();
+        state.navItems[state.selectedIdx].run();
       }
     });
 
@@ -806,7 +940,6 @@
   }
 
   function bindGlobalListeners() {
-    // Keyboard shortcuts: Alt+K or Ctrl+Shift+K
     document.addEventListener(
       "keydown",
       (e) => {
@@ -820,7 +953,6 @@
           closePalette();
           return;
         }
-        // Detect message submission via Enter (without Shift) inside composer
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
           const composer = Adapters.getComposerElement(platform);
           if (composer && (e.target === composer || composer.contains(e.target))) {
@@ -834,7 +966,6 @@
       true
     );
 
-    // Detect message submission via Send button click
     document.addEventListener(
       "click",
       (e) => {
@@ -848,7 +979,6 @@
       true
     );
 
-    // Live draft token counter updates (lightweight, debounced)
     document.addEventListener(
       "input",
       () => {
@@ -861,7 +991,6 @@
       true
     );
 
-    // Respond to toolbar command or popup updates
     chrome.runtime.onMessage.addListener((msg) => {
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "TB_OPEN_PALETTE") {
@@ -878,6 +1007,7 @@
       if (changes[STORAGE_KEYS.settings]) {
         state.settings = Core.mergeSettings(Defaults.DEFAULT_SETTINGS, changes[STORAGE_KEYS.settings].newValue);
         state.handoffBudget = state.settings.handoffBudget || state.handoffBudget;
+        applyTheme();
         renderPill();
       }
       if (changes[STORAGE_KEYS.usageEvents]) {
@@ -895,9 +1025,7 @@
       }
     });
 
-    // Periodic lightweight thread re-scan (handles streaming responses & SPA navigation)
     setInterval(() => refreshThread(false), 3000);
-    // Real-time countdown tick (every second while tab is visible & live data exists)
     setInterval(() => {
       if (document.visibilityState !== "visible") return;
       if (Core.isLiveQuotaFresh(state.liveQuota, Date.now())) {
@@ -905,7 +1033,6 @@
         if (state.paletteOpen && paletteQuotaStripEl) renderPaletteQuotaStrip(paletteQuotaStripEl);
       }
     }, 1000);
-    // Poll live server quota every 60 seconds while tab is active
     setInterval(() => refreshLiveQuota(false), 60000);
   }
 

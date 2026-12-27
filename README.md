@@ -2,57 +2,59 @@
 
 **100% local, zero-server power bar for ChatGPT, Claude & Gemini.**
 
-Stop installing four bloated, closed-source extensions that ask for `"Read and change all your data on all websites"`. **TokenBar** is a tiny, zero-build, Manifest V3 Chrome extension combining the three things power users actually need across AI web apps:
+Stop installing four bloated, closed-source extensions that ask for `"Read and change all your data on all websites"`. **TokenBar** is a tiny, zero-build, Manifest V3 Chrome & Edge extension combining everything AI power users need — with adaptive **System / Light / Dark** themes and zero telemetry.
 
-1. **Local Context & Quota Warnings** — Live estimated token counter (thread + active draft) and rolling message-window tracker per platform (e.g., Claude 5h window, ChatGPT 3h window, Gemini 24h window) with soft warnings (`75%` / `90%`) and toolbar badge.
-2. **Clean Markdown Export & One-Click Model Handoff** — Export any conversation to Obsidian/Notion-ready `.md` (with YAML frontmatter, fenced code blocks + language tags, tables, links), or pack the thread into a **budget-aware handoff prompt** (`Short ~1.6k` / `Balanced ~4k` / `Full ~16k`) and continue seamlessly in Claude, ChatGPT, or Gemini. Never auto-submits.
-3. **Instant In-Chat & Cross-Platform Search (`Alt+K` / `Ctrl+Shift+K`)** — Spotlight-style Shadow DOM palette that searches every message in the current chat (with 1-click scroll & highlight) *plus* your locally indexed archive across all three platforms.
+<p align="center">
+  <img src="docs/preview-dark.png" alt="TokenBar Dark Mode Preview" width="49%" />
+  <img src="docs/preview-light.png" alt="TokenBar Light Mode Preview" width="49%" />
+</p>
 
-> **Türkçe özet:** ChatGPT, Claude ve Gemini için **%100 yerel, sunucusuz, sıfır derleme (zero-build)** açık kaynak Chrome eklentisi. Tahmini bağlam/kota uyarısı, tek tıkla temiz Markdown çıktısı, bütçe kontrollü model geçişi (*handoff*), sohbet içi ve platformlar arası hızlı arama (`Alt+K`) içerir. Arayüz **TR / EN** desteklidir.
+> **Türkçe özet:** ChatGPT, Claude ve Gemini için **%100 yerel, sunucusuz, sıfır derleme (zero-build)** açık kaynak Chrome/Edge eklentisi. Canlı oturum/haftalık limit takibi, tek tıkla temiz Markdown çıktısı, bütçe kontrollü model geçişi (*handoff*), sohbet içi/platformlar arası hızlı arama (`Alt+K`), **Sistem / Açık / Koyu** tema ve **TR / EN** arayüz içerir.
+
+---
+
+## Install (No Store Fee, 20 Seconds)
+
+Download the latest zip from [GitHub Releases](https://github.com/onurcee1/TokenBar/releases/latest) (or clone this repo):
+
+1. Unzip the download (`TokenBar-v0.3.0.zip`).
+2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
+3. Enable **Developer mode** (top-right).
+4. Click **Load unpacked** and select the extracted folder.
+5. Open ChatGPT, Claude, or Gemini — press **`Alt+K`** (or click the floating pill).
+
+No `npm install`, no bundler, no API key required.
+
+---
+
+## What's Inside
+
+| Feature | Details |
+|---|---|
+| **Real-Time Limits** | Same-origin live session checks on **Claude** (`/api/organizations/{id}/usage`), **ChatGPT** (`/backend-api/wham/usage`), and **Gemini** (`CheckGeminiQuota` RPC) with ticking countdowns, toolbar badge & honest `EST` fallback |
+| **Quick Bar (`Alt+K`)** | Clean Spotlight-style palette with 3-up action tiles, inline handoff bar (`Short / Balanced / Full`), full `↑↓ Enter Esc` keyboard navigation |
+| **Clean `.md` Export** | Exports Obsidian/Notion-ready Markdown with YAML frontmatter, headings, lists, links, GFM tables, and fenced code blocks with language tags |
+| **Cross-Model Handoff** | Packs recent turns verbatim + outlines earlier turns to stay within token budget; opens Claude / ChatGPT / Gemini with a *"Paste into Chat"* banner (never auto-submits) |
+| **Offline Cross-Chat Search** | Indexes viewed chats locally in `chrome.storage.local` (filter by platform, JSON backup/import/wipe) |
+| **System / Light / Dark Theme** | Automatically follows your OS theme (`System`), or pick `Light` / `Dark` with one click in popup or `Alt+K` |
+| **Bilingual UI (EN / TR)** | One-click toggle between English and Turkish |
 
 ---
 
 ## Privacy First (Auditable)
 
-- **Zero backend / zero telemetry / zero external API calls.**
-- **Zero build step:** plain ES scripts you can read line-by-line before installing.
-- **Minimal MV3 permissions:** `storage`, `alarms`, `clipboardWrite` (no `<all_urls>`, no `tabs` permission).
+- **Zero backend / zero telemetry / zero third-party API calls.**
+- **Zero build step:** plain readable ES scripts you can audit line-by-line.
+- **Minimal MV3 permissions:** `storage`, `alarms`, `clipboardWrite` (no `<all_urls>`, no `tabs` permission, no `cookies` permission).
 - **Scoped strictly to 4 hosts:** `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`.
-- See [PRIVACY.md](PRIVACY.md) for the full policy.
+- Read [PRIVACY.md](PRIVACY.md) for full details.
 
 ---
 
-## Quick Install (Developer Mode — 20 seconds)
+## Honest Notes (v0.3)
 
-No `npm install`, no bundler, no API key required:
-
-1. Download or clone this repo.
-2. Open `chrome://extensions` in Chrome / Brave / Edge.
-3. Enable **Developer mode** (top-right).
-4. Click **Load unpacked** and select the `TokenBar` folder.
-5. Open ChatGPT, Claude, or Gemini — press **`Alt+K`** (or click the floating pill).
-
----
-
-## Features
-
-| Feature | Details |
-|---|---|
-| Floating pill HUD | Shadow DOM isolated so host CSS never collides; shows `~ctx tokens`, `% of limit`, `msgs/cap`, and live draft token count |
-| Quota estimation | Tracks rolling local message windows (configurable hours & caps per platform), reset countdown, and toolbar badge |
-| Honest labeling | All token & quota numbers are clearly marked as local estimates; direct shortcut to Claude's official `Settings → Usage` page |
-| Clean `.md` export | Preserves headings, lists, blockquotes, links, GFM tables, and fenced code blocks with language tags |
-| Cross-model handoff | Prioritizes recent turns verbatim and compresses earlier user prompts into an outline to fit your token budget |
-| Cross-platform search | Automatically indexes viewed conversations locally in `chrome.storage.local` (auto-capped, JSON backup/import/wipe) |
-| Bilingual UI | One-click **EN / TR** toggle in the popup |
-
----
-
-## Honest Limitations (v0.2)
-
-- **Real-time limits per platform:** Claude (`claude.ai`) and ChatGPT (`chatgpt.com`) are queried via each platform's own same-origin session endpoint (zero extra permissions, no tokens stored). Because these are internal web endpoints, a site update can occasionally fall back cleanly to the local estimate (`EST`). Gemini consumer web currently uses local estimates (`EST`).
-- **DOM changes happen:** AI web apps update class names occasionally. Adapters in [src/content/adapters.js](src/content/adapters.js) use ordered multi-selector fallbacks; PRs updating selectors are super welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Handoff never auto-submits:** On the target platform, TokenBar shows a bottom-right *"Paste into Chat"* banner so you always review before sending.
+- Live quota endpoints are internal web endpoints used by each platform's own frontend. If a site changes its response format or returns an auth error on a free tier, TokenBar cleanly falls back to local estimation (`EST`) and shows a compact diagnostic tag in `Alt+K`.
+- DOM updates happen on AI sites. Adapters in [src/content/adapters.js](src/content/adapters.js) use ordered multi-selector fallbacks; PRs updating selectors are always welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -62,46 +64,11 @@ No `npm install`, no bundler, no API key required:
 node --test tests/core.test.js
 ```
 
-Run icon regeneration (pure Python stdlib, no dependencies):
+Regenerate PNG icons (pure Python stdlib, zero dependencies):
 
 ```bash
 python scripts/generate-icons.py
 ```
-
-### Project Layout
-
-```text
-TokenBar/
-├── manifest.json              # MV3 manifest (minimal permissions)
-├── icons/                     # Generated 16/48/128 PNG icons
-├── scripts/generate-icons.py  # Pure-stdlib icon generator
-├── src/
-│   ├── shared/
-│   │   ├── defaults.js        # Platforms, caps, budgets, storage keys
-│   │   ├── i18n.js            # EN + TR dictionaries
-│   │   └── core.js            # Pure testable logic (tokens, Markdown, handoff, search)
-│   ├── content/
-│   │   ├── adapters.js        # ChatGPT, Claude & Gemini DOM adapters
-│   │   ├── hud.css            # Isolated Shadow DOM styles
-│   │   └── content.js         # Floating pill, Alt+K palette, handoff banner
-│   ├── background/
-│   │   └── service-worker.js  # Toolbar badge, rolling window alarm, URL allowlist guard
-│   └── popup/
-│       ├── popup.html         # Usage, Search & Settings tabs
-│       ├── popup.css
-│       └── popup.js
-├── tests/core.test.js         # Built-in Node unit tests + manifest/i18n verification
-└── docs/LAUNCH_PLAN.md        # Competitor gaps, open-core pricing & launch checklist
-```
-
----
-
-## Roadmap
-
-- [ ] **v0.2:** Local-only PII / API-key redactor before pasting into prompts (reversible placeholders)
-- [ ] **v0.3:** Perplexity & DeepSeek adapters + custom keyboard shortcut hints
-- [ ] **v0.4:** Virtualized rendering toggle for very long ChatGPT/Claude threads (lag fix)
-- [ ] **v1.0 (Optional Pro Pack):** Encrypted cross-device backup & team prompt-handoff templates (one-time license via Polar.sh — core stays MIT forever)
 
 ## License
 

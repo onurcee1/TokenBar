@@ -41,6 +41,7 @@
 
   const DEFAULT_SETTINGS = Object.freeze({
     language: "en",
+    theme: "system", // "system" | "light" | "dark"
     showHud: true,
     enableLiveQuota: true,
     hudPosition: "top-right",

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TokenBar — Local AI Context, Quota & Handoff",
   "short_name": "TokenBar",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "100% local, zero-server power bar for ChatGPT, Claude & Gemini: real-time session/weekly limit tracking, clean Markdown export, one-click model handoff, and instant cross-chat search.",
   "permissions": [
     "storage",
