@@ -408,3 +408,41 @@ describe("TokenBar v0.4 outline, snippets & code ZIP", () => {
     assert.equal(Core.normalizeSnippetTrigger(" /Özet! Fix_1 "), "ozetfix_1");
   });
 });
+
+describe("TokenBar v0.5 six-platform support", () => {
+  it("detects hosts, validates URLs & extracts IDs for DeepSeek, Perplexity & Grok", () => {
+    assert.deepEqual(Defaults.PLATFORM_ORDER, ["chatgpt", "claude", "gemini", "deepseek", "perplexity", "grok"]);
+    assert.equal(Core.detectPlatformFromHost("chat.deepseek.com"), "deepseek");
+    assert.equal(Core.detectPlatformFromHost("www.perplexity.ai"), "perplexity");
+    assert.equal(Core.detectPlatformFromHost("perplexity.ai"), "perplexity");
+    assert.equal(Core.detectPlatformFromHost("grok.com"), "grok");
+
+    assert.equal(Core.safeUrl("https://chat.deepseek.com/a/chat/s/ds-123"), "https://chat.deepseek.com/a/chat/s/ds-123");
+    assert.equal(Core.safeUrl("https://www.perplexity.ai/search/how-usb-works-abc"), "https://www.perplexity.ai/search/how-usb-works-abc");
+    assert.equal(Core.safeUrl("https://grok.com/chat/gk-99"), "https://grok.com/chat/gk-99");
+    assert.equal(Core.safeUrl("https://evil.com/grok.com"), null);
+
+    assert.equal(Core.extractConversationId("https://chat.deepseek.com/a/chat/s/ds-123", "deepseek"), "deepseek:ds-123");
+    assert.equal(Core.extractConversationId("https://www.perplexity.ai/search/usb-101.xyz", "perplexity"), "perplexity:usb-101.xyz");
+    assert.equal(Core.extractConversationId("https://grok.com/c/gk-42", "grok"), "grok:gk-42");
+
+    const arch = Core.mergeArchive([], {
+      platform: "deepseek",
+      url: "https://chat.deepseek.com/a/chat/s/ds-123",
+      title: "DS Test",
+      turns: [{ role: "user", content: "DeepSeek reasoning test" }]
+    });
+    assert.equal(arch.length, 1);
+    assert.equal(Core.searchArchive(arch, "reasoning", "deepseek").length, 1);
+    assert.equal(Core.searchArchive(arch, "reasoning", "grok").length, 0);
+  });
+
+  it("defines EN and TR handoff labels for all 6 platforms", () => {
+    for (const pid of Defaults.PLATFORM_ORDER) {
+      const key = `actionHandoff${pid.charAt(0).toUpperCase() + pid.slice(1)}`;
+      assert.ok(I18n.MESSAGES.en[key], `Missing EN key: ${key}`);
+      assert.ok(I18n.MESSAGES.tr[key], `Missing TR key: ${key}`);
+      assert.ok(Defaults.DEFAULT_SETTINGS.platforms[pid], `Missing defaults for: ${pid}`);
+    }
+  });
+});

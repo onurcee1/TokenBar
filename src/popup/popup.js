@@ -281,19 +281,22 @@
         actions.appendChild(usageBtn);
       }
 
-      const refreshBtn = el("button", "mini-btn");
-      refreshBtn.type = "button";
-      refreshBtn.title = tr("liveQuotaRefresh");
-      refreshBtn.appendChild(svgIcon("refresh"));
-      refreshBtn.addEventListener("click", async () => {
-        const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        if (activeTab && activeTab.id) {
-          chrome.tabs.sendMessage(activeTab.id, { type: "TB_REFRESH_LIVE_QUOTA" }).catch(() => {});
-        }
-        refreshBtn.style.opacity = "0.5";
-        setTimeout(() => (refreshBtn.style.opacity = "1"), 900);
-      });
-      actions.appendChild(refreshBtn);
+      const supportsLive = pid === "claude" || pid === "chatgpt" || pid === "gemini";
+      if (supportsLive) {
+        const refreshBtn = el("button", "mini-btn");
+        refreshBtn.type = "button";
+        refreshBtn.title = tr("liveQuotaRefresh");
+        refreshBtn.appendChild(svgIcon("refresh"));
+        refreshBtn.addEventListener("click", async () => {
+          const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (activeTab && activeTab.id) {
+            chrome.tabs.sendMessage(activeTab.id, { type: "TB_REFRESH_LIVE_QUOTA" }).catch(() => {});
+          }
+          refreshBtn.style.opacity = "0.5";
+          setTimeout(() => (refreshBtn.style.opacity = "1"), 900);
+        });
+        actions.appendChild(refreshBtn);
+      }
 
       const resetBtn = el("button", "mini-btn");
       resetBtn.type = "button";
@@ -535,7 +538,7 @@
       const payload = JSON.stringify(
         {
           app: "TokenBar",
-          version: "0.4.0",
+          version: "0.5.0",
           exportedAt: new Date().toISOString(),
           archive,
           snippets

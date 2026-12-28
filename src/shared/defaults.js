@@ -34,10 +34,43 @@
       defaultContextLimit: 128000,
       defaultWindowHours: 5,
       defaultWindowMessageCap: 100
+    },
+    deepseek: {
+      id: "deepseek",
+      label: "DeepSeek",
+      hosts: ["chat.deepseek.com"],
+      newChatUrl: "https://chat.deepseek.com/",
+      usageUrl: null,
+      accent: "#4d6bfe",
+      defaultContextLimit: 64000,
+      defaultWindowHours: 24,
+      defaultWindowMessageCap: 100
+    },
+    perplexity: {
+      id: "perplexity",
+      label: "Perplexity",
+      hosts: ["www.perplexity.ai", "perplexity.ai"],
+      newChatUrl: "https://www.perplexity.ai/",
+      usageUrl: null,
+      accent: "#20b8cd",
+      defaultContextLimit: 128000,
+      defaultWindowHours: 4,
+      defaultWindowMessageCap: 50
+    },
+    grok: {
+      id: "grok",
+      label: "Grok",
+      hosts: ["grok.com"],
+      newChatUrl: "https://grok.com/",
+      usageUrl: null,
+      accent: "#9ca3af",
+      defaultContextLimit: 128000,
+      defaultWindowHours: 2,
+      defaultWindowMessageCap: 40
     }
   });
 
-  const PLATFORM_ORDER = Object.freeze(["chatgpt", "claude", "gemini"]);
+  const PLATFORM_ORDER = Object.freeze(["chatgpt", "claude", "gemini", "deepseek", "perplexity", "grok"]);
 
   const DEFAULT_SETTINGS = Object.freeze({
     language: "en",
@@ -67,6 +100,21 @@
         contextLimit: 128000,
         windowHours: 24,
         windowMessageCap: 100
+      },
+      deepseek: {
+        contextLimit: 64000,
+        windowHours: 24,
+        windowMessageCap: 100
+      },
+      perplexity: {
+        contextLimit: 128000,
+        windowHours: 4,
+        windowMessageCap: 50
+      },
+      grok: {
+        contextLimit: 128000,
+        windowHours: 2,
+        windowMessageCap: 40
       }
     }
   });

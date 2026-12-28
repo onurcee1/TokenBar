@@ -208,7 +208,8 @@
     if (platform === "gemini") {
       return fetchGeminiLiveQuota(warnAtPct, criticalAtPct);
     }
-    return { snapshot: null, diag: "unsupported-platform" };
+    // DeepSeek, Perplexity & Grok currently use local rolling estimation cleanly
+    return { snapshot: null, diag: "local-only" };
   }
 
   const api = {

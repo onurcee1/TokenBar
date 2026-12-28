@@ -30,7 +30,7 @@ All data stays strictly inside Chrome's `chrome.storage.local` on your machine:
 - `storage` — Saves your settings, usage counters, and local search index on your device.
 - `alarms` — Refreshes the rolling quota badge every 5 minutes.
 - `clipboardWrite` — Copies clean Markdown or handoff prompts when you explicitly click a button.
-- `host_permissions` — Restricted strictly to `chatgpt.com`, `chat.openai.com`, `claude.ai`, and `gemini.google.com`. TokenBar cannot access any other website.
+- `host_permissions` — Restricted strictly to `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `www.perplexity.ai`, `perplexity.ai`, and `grok.com`. TokenBar cannot access any other website.
 
 ## Data Control
 You can export your local archive as JSON, disable automatic local indexing, reset counters, or wipe the entire archive at any time from **TokenBar Popup → Settings**. Uninstalling the extension removes all locally stored data.

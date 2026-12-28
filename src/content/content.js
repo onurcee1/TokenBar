@@ -361,15 +361,17 @@
     const refBtn = el("button", "tb-mini-refresh");
     refBtn.type = "button";
     refBtn.disabled = state.liveQuotaInFlight;
-    refBtn.appendChild(svgIcon("refresh", true));
-    refBtn.appendChild(document.createTextNode(state.liveQuotaInFlight ? tr("liveQuotaRefreshing") : tr("liveQuotaRefresh")));
-    refBtn.addEventListener("click", async () => {
-      refBtn.disabled = true;
-      refBtn.lastChild.textContent = tr("liveQuotaRefreshing");
-      await refreshLiveQuota(true);
-      if (state.paletteOpen && paletteQuotaStripEl) renderPaletteQuotaStrip(paletteQuotaStripEl);
-    });
-    head.appendChild(refBtn);
+    if (platform === "claude" || platform === "chatgpt" || platform === "gemini") {
+      refBtn.appendChild(svgIcon("refresh", true));
+      refBtn.appendChild(document.createTextNode(state.liveQuotaInFlight ? tr("liveQuotaRefreshing") : tr("liveQuotaRefresh")));
+      refBtn.addEventListener("click", async () => {
+        refBtn.disabled = true;
+        refBtn.lastChild.textContent = tr("liveQuotaRefreshing");
+        await refreshLiveQuota(true);
+        if (state.paletteOpen && paletteQuotaStripEl) renderPaletteQuotaStrip(paletteQuotaStripEl);
+      });
+      head.appendChild(refBtn);
+    }
     container.appendChild(head);
 
     if (liveFresh && state.liveQuota) {
@@ -398,13 +400,15 @@
       }
       container.appendChild(grid);
     } else {
-      const diagSuffix = state.liveQuotaDiag && state.liveQuotaDiag !== "ok"
+      const supportsLive = platform === "claude" || platform === "chatgpt" || platform === "gemini";
+      const diagSuffix = supportsLive && state.liveQuotaDiag && state.liveQuotaDiag !== "ok" && state.liveQuotaDiag !== "local-only"
         ? ` · ${state.liveQuotaDiag}`
         : "";
       const note = el(
         "div",
         "tb-quota-reset",
-        `${tr("windowLabel", { hours: quota.windowHours })}: ${quota.usedMessages}/${quota.cap} ${tr("msgsShort")} (${quota.pct}%) · ${tr("liveQuotaUnavailable")}${diagSuffix}`
+        `${tr("windowLabel", { hours: quota.windowHours })}: ${quota.usedMessages}/${quota.cap} ${tr("msgsShort")} (${quota.pct}%)` +
+          (supportsLive ? ` · ${tr("liveQuotaUnavailable")}${diagSuffix}` : ` · ${tr("localOnlyBadge")}`)
       );
       container.appendChild(note);
     }
@@ -836,22 +840,10 @@
       }
       container.appendChild(tiles);
 
-      // Compact handoff bar + inline budget selector
+      // Compact handoff bar + inline budget selector (clean 2-row layout for 5 targets)
       const handoffRow = el("div", "tb-handoff-row");
-      const targets = el("div", "tb-handoff-targets");
-      targets.appendChild(el("span", "tb-inline-label", `${tr("handoffLabel")}:`));
-      for (const pid of PLATFORM_ORDER.filter((id) => id !== platform)) {
-        const tMeta = Defaults.PLATFORMS[pid];
-        const btn = el("button", "tb-target-btn");
-        btn.type = "button";
-        const bDot = el("span", "tb-brand-dot");
-        bDot.style.background = tMeta.accent;
-        btn.appendChild(bDot);
-        btn.appendChild(document.createTextNode(tMeta.label));
-        btn.addEventListener("click", () => doHandoff(pid));
-        targets.appendChild(btn);
-      }
-      handoffRow.appendChild(targets);
+      const handoffTop = el("div", "tb-handoff-top");
+      handoffTop.appendChild(el("span", "tb-inline-label", `${tr("handoffLabel")}:`));
 
       const seg = el("div", "tb-seg");
       const budgets = [
@@ -870,7 +862,22 @@
         });
         seg.appendChild(chip);
       }
-      handoffRow.appendChild(seg);
+      handoffTop.appendChild(seg);
+      handoffRow.appendChild(handoffTop);
+
+      const targets = el("div", "tb-handoff-targets");
+      for (const pid of PLATFORM_ORDER.filter((id) => id !== platform)) {
+        const tMeta = Defaults.PLATFORMS[pid];
+        const btn = el("button", "tb-target-btn");
+        btn.type = "button";
+        const bDot = el("span", "tb-brand-dot");
+        bDot.style.background = tMeta.accent;
+        btn.appendChild(bDot);
+        btn.appendChild(document.createTextNode(tMeta.label));
+        btn.addEventListener("click", () => doHandoff(pid));
+        targets.appendChild(btn);
+      }
+      handoffRow.appendChild(targets);
       container.appendChild(handoffRow);
 
       // Secondary list items

@@ -23,10 +23,10 @@
   function getTitle(platform) {
     const raw = (document.title || "").trim();
     const cleaned = raw
-      .replace(/\s*[-|–]\s*(ChatGPT|Claude|Google Gemini|Gemini)\s*$/i, "")
-      .replace(/^(ChatGPT|Claude|Google Gemini|Gemini)\s*[-|–]\s*/i, "")
+      .replace(/\s*[-|–]\s*(ChatGPT|Claude|Google Gemini|Gemini|DeepSeek|Perplexity|Grok)\s*$/i, "")
+      .replace(/^(ChatGPT|Claude|Google Gemini|Gemini|DeepSeek|Perplexity|Grok)\s*[-|–]\s*/i, "")
       .trim();
-    if (cleaned && !/^(new chat|yeni sohbet|chatgpt|claude|gemini)$/i.test(cleaned)) {
+    if (cleaned && !/^(new chat|yeni sohbet|chatgpt|claude|gemini|deepseek|perplexity|grok)$/i.test(cleaned)) {
       return cleaned;
     }
     return `${platform.charAt(0).toUpperCase() + platform.slice(1)} Chat`;
@@ -122,10 +122,118 @@
     })).filter((t) => t.content.length > 0);
   }
 
+  function sortAndDedupeTurns(items) {
+    const unique = items.filter(
+      (item) => item.element && !items.some((other) => other !== item && other.element.contains(item.element))
+    );
+    unique.sort((a, b) => {
+      const pos = a.element.compareDocumentPosition(b.element);
+      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+      return 0;
+    });
+    return unique
+      .map((item) => ({
+        role: item.role,
+        element: item.element,
+        content: Core.elementToMarkdown(item.element) || (item.element.innerText || "").trim()
+      }))
+      .filter((t) => t.content.length > 0);
+  }
+
+  function scrapeDeepSeek() {
+    // Primary: explicit role attributes if present
+    const roleNodes = Array.from(document.querySelectorAll('[data-role="user"], [data-role="assistant"]'));
+    if (roleNodes.length > 0) {
+      return sortAndDedupeTurns(
+        roleNodes.map((el) => ({
+          role: el.getAttribute("data-role") === "user" ? "user" : "assistant",
+          element: el
+        }))
+      );
+    }
+
+    // Resilient DeepSeek structure: assistant responses use .ds-markdown; user prompts sit in sibling .ds-message blocks without .ds-markdown
+    const assistantEls = removeNested(Array.from(document.querySelectorAll(".ds-markdown.ds-markdown--block, .ds-markdown")));
+    const msgWrappers = removeNested(Array.from(document.querySelectorAll(".ds-message")));
+    const items = [];
+
+    if (msgWrappers.length > 0) {
+      for (const w of msgWrappers) {
+        const md = w.querySelector(".ds-markdown");
+        if (md) {
+          items.push({ role: "assistant", element: md });
+        } else {
+          items.push({ role: "user", element: w });
+        }
+      }
+      if (items.length > 0) return sortAndDedupeTurns(items);
+    }
+
+    // Fallback: pair .ds-markdown blocks with any explicit user message class
+    const userCandidates = removeNested(
+      Array.from(document.querySelectorAll('[data-testid*="user"], [class*="user-message"]'))
+    );
+    return sortAndDedupeTurns([
+      ...userCandidates.map((el) => ({ role: "user", element: el })),
+      ...assistantEls.map((el) => ({ role: "assistant", element: el }))
+    ]);
+  }
+
+  function scrapePerplexity() {
+    const queryEls = Array.from(
+      document.querySelectorAll('[data-testid*="query"], main h1, main [class*="group/query"] span, main .break-words h1')
+    );
+    const answerEls = Array.from(
+      document.querySelectorAll('[data-testid*="answer"], main .prose, main .markdown-content')
+    );
+
+    const combined = [
+      ...removeNested(queryEls).map((el) => ({ role: "user", element: el })),
+      ...removeNested(answerEls).map((el) => ({ role: "assistant", element: el }))
+    ];
+    if (combined.length > 0) {
+      return sortAndDedupeTurns(combined);
+    }
+
+    // Fallback: any visible .prose answers
+    const prose = removeNested(Array.from(document.querySelectorAll(".prose")));
+    return sortAndDedupeTurns(prose.map((el) => ({ role: "assistant", element: el })));
+  }
+
+  function scrapeGrok() {
+    const roleNodes = Array.from(document.querySelectorAll("[data-message-author-role]"));
+    if (roleNodes.length > 0) {
+      return sortAndDedupeTurns(
+        roleNodes.map((el) => ({
+          role: (el.getAttribute("data-message-author-role") || "").toLowerCase() === "user" ? "user" : "assistant",
+          element: el
+        }))
+      );
+    }
+
+    // Primary Grok structure: .message-bubble wrapping either user text or .response-content-markdown
+    const bubbles = removeNested(Array.from(document.querySelectorAll(".message-bubble")));
+    if (bubbles.length > 0) {
+      return sortAndDedupeTurns(
+        bubbles.map((el) => {
+          const md = el.querySelector(".response-content-markdown");
+          return md ? { role: "assistant", element: md } : { role: "user", element: el };
+        })
+      );
+    }
+
+    const mdBlocks = removeNested(Array.from(document.querySelectorAll(".response-content-markdown, main .prose")));
+    return sortAndDedupeTurns(mdBlocks.map((el) => ({ role: "assistant", element: el })));
+  }
+
   function scrapeThread(platform) {
     if (platform === "chatgpt") return scrapeChatGPT();
     if (platform === "claude") return scrapeClaude();
     if (platform === "gemini") return scrapeGemini();
+    if (platform === "deepseek") return scrapeDeepSeek();
+    if (platform === "perplexity") return scrapePerplexity();
+    if (platform === "grok") return scrapeGrok();
     return [];
   }
 
@@ -134,7 +242,7 @@
       chatgpt: [
         "#prompt-textarea",
         'div[contenteditable="true"][id="prompt-textarea"]',
-        'textarea[placeholder]',
+        "textarea[placeholder]",
         'div[contenteditable="true"]'
       ],
       claude: [
@@ -146,6 +254,27 @@
       gemini: [
         'rich-textarea div[contenteditable="true"]',
         'div[contenteditable="true"][role="textbox"]',
+        'div[contenteditable="true"]',
+        "textarea"
+      ],
+      deepseek: [
+        "textarea#chat-input",
+        "textarea[placeholder]",
+        "textarea",
+        'div[contenteditable="true"]'
+      ],
+      perplexity: [
+        "[data-ask-input-container] textarea",
+        '[data-ask-input-container] div[contenteditable="true"]',
+        "#ask-input",
+        "textarea[placeholder]",
+        'div[contenteditable="true"]',
+        "textarea"
+      ],
+      grok: [
+        'div[contenteditable="true"].ProseMirror',
+        'div[contenteditable="true"][role="textbox"]',
+        "textarea[placeholder]",
         'div[contenteditable="true"]',
         "textarea"
       ]
@@ -219,10 +348,11 @@
 
   function isSendButton(target, platform) {
     if (!target || typeof target.closest !== "function") return false;
-    const btn = target.closest("button");
-    if (!btn || btn.disabled) return false;
+    const btn = target.closest('button, div[role="button"]');
+    if (!btn || btn.disabled || btn.getAttribute("aria-disabled") === "true") return false;
     const testId = (btn.getAttribute("data-testid") || "").toLowerCase();
     const aria = (btn.getAttribute("aria-label") || "").toLowerCase();
+    const type = (btn.getAttribute("type") || "").toLowerCase();
 
     if (platform === "chatgpt" && (testId.includes("send-button") || aria.includes("send prompt") || aria.includes("send message") || aria.includes("gönder"))) {
       return true;
@@ -231,6 +361,15 @@
       return true;
     }
     if (platform === "gemini" && (aria.includes("send message") || aria.includes("gönder") || btn.classList.contains("send-button"))) {
+      return true;
+    }
+    if (platform === "deepseek" && (aria.includes("send") || aria.includes("gönder") || btn.classList.contains("ds-icon-button"))) {
+      return true;
+    }
+    if (platform === "perplexity" && (type === "submit" || aria.includes("submit") || aria.includes("ask") || aria.includes("send") || aria.includes("gönder") || aria.includes("ara"))) {
+      return true;
+    }
+    if (platform === "grok" && (type === "submit" || aria.includes("submit") || aria.includes("send") || aria.includes("gönder"))) {
       return true;
     }
     return false;

@@ -596,23 +596,29 @@ svg.tb-ico-sm {
   color: var(--tb-accent-text);
 }
 
-/* Handoff row */
+/* Handoff row (wraps cleanly for 5 target platforms) */
 .tb-handoff-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
   margin-bottom: 8px;
   border-radius: 11px;
   background: var(--tb-bg-soft);
   border: 1px solid var(--tb-border);
 }
 
-.tb-handoff-targets {
-  display: inline-flex;
+.tb-handoff-top {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-handoff-targets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

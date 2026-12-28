@@ -21,6 +21,9 @@
       actionHandoffClaude: "Handoff → Claude",
       actionHandoffChatgpt: "Handoff → ChatGPT",
       actionHandoffGemini: "Handoff → Gemini",
+      actionHandoffDeepseek: "Handoff → DeepSeek",
+      actionHandoffPerplexity: "Handoff → Perplexity",
+      actionHandoffGrok: "Handoff → Grok",
       actionCopyHandoff: "Copy Handoff Prompt Only",
       actionOpenUsage: "Open Claude Official Usage Page",
       actionRescan: "Re-scan Current Thread",
@@ -79,7 +82,7 @@
       you: "You",
       assistant: "AI",
       turnsCount: "{count} msgs",
-      emptyPopupSearch: "Start typing to search across ChatGPT, Claude & Gemini chats saved on this device.",
+      emptyPopupSearch: "Start typing to search across all 6 AI platforms saved on this device.",
       liveBadge: "LIVE",
       estBadge: "EST",
       liveQuotaTitle: "Real-Time Limits",
@@ -115,7 +118,7 @@
       settingOutline: "Show chat outline jump bar",
       settingOutlineHint: "Minimal edge strip to jump to earlier prompts",
       settingSnippets: "Enable /shortcut prompt snippets",
-      settingSnippetsHint: "Type /ozet, /kod, /tldr in any chat box",
+      settingSnippetsHint: "Type /ozet, /kod, /tldr in any supported AI chat box",
       snippetsHeader: "Personal Prompt Shortcuts",
       snippetTriggerPlaceholder: "shortcut (e.g. fix)",
       snippetTitlePlaceholder: "Label (e.g. Debug helper)",
@@ -125,8 +128,8 @@
       snippetDelete: "Delete",
       snippetSaved: "Shortcut saved.",
       snippetInvalid: "Enter a shortcut (letters/numbers) and prompt text.",
-      snippetEmpty: "No shortcuts yet. Add one above to use /name across all 3 AI apps.",
-      snippetHint: "Type / inside ChatGPT, Claude or Gemini to trigger your saved prompts."
+      snippetEmpty: "No shortcuts yet. Add one above to use /name across all 6 AI apps.",
+      snippetHint: "Type / inside ChatGPT, Claude, Gemini, DeepSeek, Perplexity or Grok."
     },
     tr: {
       appName: "TokenBar",
@@ -147,6 +150,9 @@
       actionHandoffClaude: "Devam Et → Claude",
       actionHandoffChatgpt: "Devam Et → ChatGPT",
       actionHandoffGemini: "Devam Et → Gemini",
+      actionHandoffDeepseek: "Devam Et → DeepSeek",
+      actionHandoffPerplexity: "Devam Et → Perplexity",
+      actionHandoffGrok: "Devam Et → Grok",
       actionCopyHandoff: "Sadece Handoff Metnini Kopyala",
       actionOpenUsage: "Claude Resmi Kullanım Sayfasını Aç",
       actionRescan: "Bu Sohbeti Yeniden Tara",
@@ -205,7 +211,7 @@
       you: "Sen",
       assistant: "AI",
       turnsCount: "{count} msj",
-      emptyPopupSearch: "Bu cihazda kaydedilen ChatGPT, Claude ve Gemini sohbetlerinde aramak için yazmaya başla.",
+      emptyPopupSearch: "Bu cihazda kaydedilen tüm AI sohbetlerinde aramak için yazmaya başla.",
       liveBadge: "CANLI",
       estBadge: "TAHMİNİ",
       liveQuotaTitle: "Gerçek Zamanlı Limitler",
@@ -241,7 +247,7 @@
       settingOutline: "Sohbet içi içindekiler çubuğunu göster",
       settingOutlineHint: "Önceki sorularına tek tıkla zıplamak için sağ şerit",
       settingSnippets: "/kısayol prompt şablonlarını etkinleştir",
-      settingSnippetsHint: "ChatGPT, Claude ve Gemini kutusunda /ozet, /kod yaz",
+      settingSnippetsHint: "Desteklenen 6 AI kutusunda /ozet, /kod yaz",
       snippetsHeader: "Kişisel Prompt Kısayolları",
       snippetTriggerPlaceholder: "kısayol (ör. duzelt)",
       snippetTitlePlaceholder: "Başlık (ör. Hata düzeltici)",
@@ -251,8 +257,8 @@
       snippetDelete: "Sil",
       snippetSaved: "Kısayol kaydedildi.",
       snippetInvalid: "Geçerli bir kısayol (harf/rakam) ve prompt metni gir.",
-      snippetEmpty: "Henüz kısayol yok. Yukarıdan ekle, 3 sitede de /isim ile çağır.",
-      snippetHint: "ChatGPT, Claude veya Gemini yazı kutusunda / yazınca kısayollar açılır."
+      snippetEmpty: "Henüz kısayol yok. Yukarıdan ekle, 6 sitede de /isim ile çağır.",
+      snippetHint: "ChatGPT, Claude, Gemini, DeepSeek, Perplexity veya Grok'ta / yazınca açılır."
     }
   };
 

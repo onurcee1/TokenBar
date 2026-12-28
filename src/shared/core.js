@@ -5,8 +5,14 @@
     "chatgpt.com",
     "chat.openai.com",
     "claude.ai",
-    "gemini.google.com"
+    "gemini.google.com",
+    "chat.deepseek.com",
+    "www.perplexity.ai",
+    "perplexity.ai",
+    "grok.com"
   ]);
+
+  const VALID_PLATFORMS = new Set(["chatgpt", "claude", "gemini", "deepseek", "perplexity", "grok"]);
 
   /**
    * Estimate token count locally with zero network calls.
@@ -422,6 +428,9 @@
     if (h === "chatgpt.com" || h === "chat.openai.com" || h.endsWith(".chatgpt.com")) return "chatgpt";
     if (h === "claude.ai" || h.endsWith(".claude.ai")) return "claude";
     if (h === "gemini.google.com") return "gemini";
+    if (h === "chat.deepseek.com") return "deepseek";
+    if (h === "perplexity.ai" || h === "www.perplexity.ai") return "perplexity";
+    if (h === "grok.com" || h.endsWith(".grok.com")) return "grok";
     return null;
   }
 
@@ -439,6 +448,15 @@
       } else if (platform === "gemini") {
         const m = path.match(/\/app\/([a-zA-Z0-9_-]+)/);
         if (m) return `gemini:${m[1]}`;
+      } else if (platform === "deepseek") {
+        const m = path.match(/\/(?:a\/chat\/s|chat)\/([a-zA-Z0-9_-]+)/);
+        if (m) return `deepseek:${m[1]}`;
+      } else if (platform === "perplexity") {
+        const m = path.match(/\/search\/([a-zA-Z0-9._-]+)/);
+        if (m) return `perplexity:${m[1]}`;
+      } else if (platform === "grok") {
+        const m = path.match(/\/(?:chat|c)\/([a-zA-Z0-9_-]+)/);
+        if (m) return `grok:${m[1]}`;
       }
       if (path && path !== "/" && path !== "/new" && path !== "/app") {
         return `${platform}:${path}`;
@@ -792,7 +810,7 @@
 
   function sanitizeArchiveEntry(raw, maxBodyChars = 32000) {
     if (!raw || typeof raw !== "object") return null;
-    const platform = ["chatgpt", "claude", "gemini"].includes(raw.platform) ? raw.platform : null;
+    const platform = VALID_PLATFORMS.has(raw.platform) ? raw.platform : null;
     const url = safeUrl(raw.url);
     if (!platform || !url) return null;
     const id = String(raw.id || extractConversationId(url, platform)).slice(0, 180);

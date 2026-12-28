@@ -1,6 +1,6 @@
 # TokenBar
 
-**100% local, zero-server power bar for ChatGPT, Claude & Gemini.**
+**100% local, zero-server power bar for ChatGPT, Claude, Gemini, DeepSeek, Perplexity & Grok.**
 
 Stop installing five bloated, closed-source extensions that ask for `"Read and change all your data on all websites"`. **TokenBar** is a tiny, zero-build, Manifest V3 extension for **Chrome, Edge, Brave & Firefox** — with adaptive **System / Light / Dark** themes and zero telemetry.
 
@@ -9,25 +9,26 @@ Stop installing five bloated, closed-source extensions that ask for `"Read and c
   <img src="docs/preview-light.png" alt="TokenBar Light Mode Preview" width="49%" />
 </p>
 
-> **Türkçe özet:** ChatGPT, Claude ve Gemini için **%100 yerel, sunucusuz, sıfır derleme (zero-build)** açık kaynak Chrome/Edge/Firefox eklentisi. Canlı limit takibi, **sağ kenar içindekiler (jump bar)**, **`/ozet` `/kod` `/cevir` prompt kısayolları**, **tek tıkla tüm kodları `.zip` indirme**, temiz Markdown, bütçe kontrollü model geçişi (*handoff*), offline çapraz arama (`Alt+K`), **Sistem / Açık / Koyu** tema ve **TR / EN** arayüz içerir.
+> **Türkçe özet:** **ChatGPT, Claude, Gemini, DeepSeek, Perplexity ve Grok** için **%100 yerel, sunucusuz, sıfır derleme (zero-build)** açık kaynak Chrome/Edge/Firefox eklentisi. Canlı limit takibi, **sağ kenar içindekiler (jump bar)**, **`/ozet` `/kod` `/cevir` prompt kısayolları**, **tek tıkla tüm kodları `.zip` indirme**, temiz Markdown, bütçe kontrollü model geçişi (*handoff*), offline çapraz arama (`Alt+K`), **Sistem / Açık / Koyu** tema ve **TR / EN** arayüz içerir.
 
 ---
 
 ## Install (Free — Chrome, Edge, Brave & Firefox)
 
 Download from [GitHub Releases](https://github.com/onurcee1/TokenBar/releases/latest):
-- **`TokenBar-v0.4.0-chrome-edge.zip`** → Chrome, Edge, Brave (`chrome://extensions` or `edge://extensions` → **Developer mode** → **Load unpacked**)
-- **`TokenBar-v0.4.0-firefox.zip`** → Firefox (`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select zip or `manifest.json`)
+- **`TokenBar-v0.5.0-chrome-edge.zip`** → Chrome, Edge, Brave (`chrome://extensions` or `edge://extensions` → **Developer mode** → **Load unpacked**)
+- **`TokenBar-v0.5.0-firefox.zip`** → Firefox (`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select zip or `manifest.json`)
 
 Want to publish on **Microsoft Edge Add-ons (\$0)** or **Firefox AMO (\$0)**? See [docs/STORE_SUBMISSION.md](docs/STORE_SUBMISSION.md).
 
 ---
 
-## What's Inside (v0.4.0)
+## What's Inside (v0.5.0)
 
 | Feature | Details |
 |---|---|
-| **Real-Time Limits** | Same-origin live session checks on **Claude**, **ChatGPT**, and **Gemini** with ticking countdowns, toolbar badge & honest `EST` fallback |
+| **6 Supported Platforms** | **ChatGPT**, **Claude**, **Gemini**, **DeepSeek**, **Perplexity** & **Grok** — handoff seamlessly between any pair |
+| **Real-Time Limits** | Same-origin live session checks on Claude, ChatGPT & Gemini with ticking countdowns; clean local rolling `EST` tracker on DeepSeek, Perplexity & Grok |
 | **Chat Outline / Jump Bar** | Minimal right-edge strip of tick bars; hover or click to see every numbered prompt and jump straight back with highlight |
 | **`/shortcut` Prompt Snippets** | Shared personal library (`Prompts` tab) across all 3 platforms — type `/ozet`, `/kod`, `/cevir`, `/tldr` (or your own) in any composer |
 | **Code Blocks → `.zip`** | Zero-dependency PKZIP builder extracts every fenced code block with smart filename inference, Zip Slip protection & a `README.md` index |
@@ -44,7 +45,7 @@ Want to publish on **Microsoft Edge Add-ons (\$0)** or **Firefox AMO (\$0)**? Se
 - **Zero build step & zero npm runtime dependencies:** every script (including our PKZIP builder) is plain readable JS.
 - **Minimal MV3 permissions:** `storage`, `alarms`, `clipboardWrite` (no `<all_urls>`, no `tabs`, no `cookies`).
 - **Firefox AMO `data_collection_permissions`:** explicitly declares `required: ["none"]`.
-- **Scoped strictly to 4 hosts:** `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`.
+- **Scoped strictly to 6 platforms (8 origins):** `chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `www.perplexity.ai`, `perplexity.ai`, `grok.com`.
 - Read [PRIVACY.md](PRIVACY.md) for full details.
 
 ---
